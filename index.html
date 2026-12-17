@@ -155,10 +155,10 @@
 
                 <div class="flex gap-1.5">
                     <button id="btnToggleStats" class="btn-fantasy px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 flex items-center gap-1 cursor-pointer">
-                        <span>📊</span> สเตตัส <span id="statPointBadge" class="hidden bg-amber-400 text-black text-[10px] px-1.5 rounded-full font-bold">0</span>
+                        <span>🧙</span> ตัวละคร <span id="statPointBadge" class="hidden bg-amber-400 text-black text-[10px] px-1.5 rounded-full font-bold">0</span>
                     </button>
-                    <button id="btnToggleShop" class="btn-fantasy px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-200 flex items-center gap-1 cursor-pointer">
-                        <span>⛺</span> แคมป์
+                    <button id="btnSaveGameHud" class="btn-fantasy px-2.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-300 flex items-center gap-1 cursor-pointer" title="บันทึกเกม">
+                        <span>💾</span> บันทึก
                     </button>
                     <button id="btnToggleAudio" class="btn-fantasy px-2.5 py-1.5 rounded-lg text-xs cursor-pointer" title="เปิด/ปิดเสียง">
                         🔊
@@ -167,98 +167,125 @@
             </div>
         </div>
 
-        <!-- Boss HP Bar (Top Center - Non-intrusive, Compact) -->
-        <div id="bossHud" class="hidden fixed top-[14px] left-1/2 -translate-x-1/2 z-30 pointer-events-none" style="width: min(460px, 85vw);">
-            <div class="bg-zinc-950/75 backdrop-blur-sm border border-rose-500/40 rounded-xl px-3.5 py-2 shadow-lg">
-                <div class="flex justify-between items-center mb-1 gap-2">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span id="bossFloorBadge" class="bg-rose-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0">ชั้น 1</span>
-                        <span id="bossName" class="text-xs sm:text-sm font-bold text-rose-300 tracking-wide truncate">💀 บอสดันเจี้ยน</span>
-                    </div>
-                    <span id="bossHpText" class="text-[11px] text-zinc-200 font-semibold shrink-0">500 / 500</span>
+        <!-- Center Top: Boss HP Bar (Compact & Non-intrusive) -->
+        <div id="bossHud" class="hidden absolute top-3 left-1/2 -translate-x-1/2 w-[min(92vw,420px)] hud-panel rounded-xl px-3.5 py-2 border border-rose-500/40 pointer-events-none">
+            <div class="flex justify-between items-center text-xs mb-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span id="bossFloorBadge" class="bg-rose-600 text-white font-bold text-[10px] px-1.5 py-0.5 rounded shrink-0">ชั้น 1</span>
+                    <span id="bossName" class="font-bold text-rose-300 truncate">💀 บอส</span>
                 </div>
-                <div class="bar-bg h-3 rounded-full w-full" style="height: 12px;">
-                    <div id="bossHpBar" class="h-full bg-gradient-to-r from-purple-700 via-rose-600 to-amber-500 transition-all duration-100" style="width: 100%"></div>
-                </div>
+                <span id="bossHpText" class="text-zinc-200 font-semibold shrink-0 ml-2">0 / 0</span>
+            </div>
+            <div class="bar-bg h-2.5 rounded-full w-full">
+                <div id="bossHpBar" class="h-full bg-gradient-to-r from-rose-700 via-red-500 to-orange-400 transition-all duration-100" style="width: 100%"></div>
             </div>
         </div>
 
-        <!-- Bottom Action Bar: Potion & Quick Info -->
-        <div class="flex justify-between items-end">
-            <div class="hud-panel rounded-xl p-2 flex items-center gap-2 pointer-events-auto">
-                <button id="btnUsePotion" class="btn-fantasy px-3 py-2 rounded-lg text-xs font-semibold text-rose-200 flex items-center gap-1.5 cursor-pointer">
-                    <span>🧪</span> ยา HP (H) <span id="hudPotions" class="bg-rose-900/80 text-rose-200 px-1.5 py-0.5 rounded text-[11px]">3</span>
+        <!-- Bottom Row: Potion Button & Toasts -->
+        <div class="flex justify-between items-end gap-2">
+            <div class="pointer-events-auto">
+                <button id="btnUsePotion" class="btn-fantasy px-3.5 py-2 rounded-xl text-xs font-bold text-rose-300 flex items-center gap-1.5 cursor-pointer">
+                    <span>🧪</span> ยา HP (<span id="hudPotions">3</span>) <span class="text-zinc-400 text-[10px]">[H]</span>
                 </button>
             </div>
-
-            <!-- Toast Notification Area -->
-            <div id="toastArea" class="flex flex-col items-end gap-1.5 pointer-events-none"></div>
+            <div id="toastArea" class="flex flex-col items-end gap-1.5 max-w-xs"></div>
         </div>
     </div>
 
-    <!-- Stats Panel Modal -->
-    <div id="statsModal" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-        <div class="hud-panel rounded-2xl p-5 w-full max-w-sm border border-amber-500/40">
+    <!-- Character Window Modal (Combined Status + Equipment) -->
+    <div id="statsModal" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4">
+        <div class="hud-panel rounded-2xl p-5 w-full max-w-2xl border border-amber-500/40 max-h-[88vh] flex flex-col">
             <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-4">
-                <h2 class="text-xl font-bold text-amber-400">📊 ค่าสถานะตัวละคร</h2>
+                <h2 class="text-xl font-bold text-amber-400">🧙 หน้าต่างตัวละคร (สถานะ & อุปกรณ์)</h2>
                 <button id="closeStats" class="text-zinc-400 hover:text-white text-xl cursor-pointer">&times;</button>
             </div>
 
-            <div class="text-center mb-4 bg-black/40 p-2.5 rounded-xl border border-amber-500/20">
-                <span class="text-sm text-zinc-300">แต้มอัปเกรดคงเหลือ: </span>
-                <span id="modalStatPoints" class="text-xl font-bold text-amber-400">0</span>
-            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto pr-1 flex-1">
+                <!-- Left Column: Status & Upgrade -->
+                <div class="space-y-3">
+                    <div class="text-center bg-black/40 p-2.5 rounded-xl border border-amber-500/20">
+                        <span class="text-sm text-zinc-300">แต้มอัปเกรดคงเหลือ: </span>
+                        <span id="modalStatPoints" class="text-xl font-bold text-amber-400">0</span>
+                    </div>
 
-            <div class="space-y-3 mb-5">
-                <!-- STR -->
-                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
-                    <div>
-                        <div class="font-bold text-rose-300">STR (พละกำลัง) <span id="valStr" class="text-white ml-1">1</span></div>
-                        <div class="text-[11px] text-zinc-400">เพิ่มพลังโจมตี +3 และแรงกระแทก</div>
+                    <div class="space-y-2">
+                        <!-- STR -->
+                        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl">
+                            <div>
+                                <div class="font-bold text-sm text-rose-300">STR (พละกำลัง) <span id="valStr" class="text-white ml-1">1</span></div>
+                                <div class="text-[11px] text-zinc-400">โจมตี +3 และแรงกระแทก</div>
+                            </div>
+                            <button data-stat="str" class="btn-upgrade-stat btn-fantasy w-8 h-8 rounded-lg text-base font-bold text-amber-300 cursor-pointer">+</button>
+                        </div>
+                        <!-- AGI -->
+                        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl">
+                            <div>
+                                <div class="font-bold text-sm text-emerald-300">AGI (ความว่องไว) <span id="valAgi" class="text-white ml-1">1</span></div>
+                                <div class="text-[11px] text-zinc-400">ความเร็วเดิน & ลดคูลดาวน์พุ่ง</div>
+                            </div>
+                            <button data-stat="agi" class="btn-upgrade-stat btn-fantasy w-8 h-8 rounded-lg text-base font-bold text-amber-300 cursor-pointer">+</button>
+                        </div>
+                        <!-- VIT -->
+                        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl">
+                            <div>
+                                <div class="font-bold text-sm text-sky-300">VIT (ความอึด) <span id="valVit" class="text-white ml-1">1</span></div>
+                                <div class="text-[11px] text-zinc-400">Max HP +20 & ป้องกัน</div>
+                            </div>
+                            <button data-stat="vit" class="btn-upgrade-stat btn-fantasy w-8 h-8 rounded-lg text-base font-bold text-amber-300 cursor-pointer">+</button>
+                        </div>
                     </div>
-                    <button data-stat="str" class="btn-upgrade-stat btn-fantasy w-9 h-9 rounded-lg text-lg font-bold text-amber-300 cursor-pointer">+</button>
-                </div>
-                <!-- AGI -->
-                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
-                    <div>
-                        <div class="font-bold text-emerald-300">AGI (ความว่องไว) <span id="valAgi" class="text-white ml-1">1</span></div>
-                        <div class="text-[11px] text-zinc-400">เพิ่มความเร็วเดิน & ลดคูลดาวน์พุ่งหลบ</div>
-                    </div>
-                    <button data-stat="agi" class="btn-upgrade-stat btn-fantasy w-9 h-9 rounded-lg text-lg font-bold text-amber-300 cursor-pointer">+</button>
-                </div>
-                <!-- VIT -->
-                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
-                    <div>
-                        <div class="font-bold text-sky-300">VIT (ความอึด) <span id="valVit" class="text-white ml-1">1</span></div>
-                        <div class="text-[11px] text-zinc-400">เพิ่ม Max HP +20 และฟื้นฟูเลือดเล็กน้อย</div>
-                    </div>
-                    <button data-stat="vit" class="btn-upgrade-stat btn-fantasy w-9 h-9 rounded-lg text-lg font-bold text-amber-300 cursor-pointer">+</button>
-                </div>
-            </div>
 
-            <div class="grid grid-cols-2 gap-2 text-xs text-zinc-300 bg-black/40 p-3 rounded-xl">
-                <div>พลังโจมตี: <span id="statAtk" class="text-white font-semibold">15</span></div>
-                <div>พลังป้องกัน: <span id="statDef" class="text-white font-semibold">0</span></div>
-                <div>Max HP: <span id="statMaxHp" class="text-white font-semibold">100</span></div>
-                <div>ความเร็วเดิน: <span id="statSpd" class="text-white font-semibold">210</span></div>
+                    <div class="grid grid-cols-2 gap-2 text-xs bg-black/40 p-3 rounded-xl border border-white/5">
+                        <div class="text-zinc-400">พลังโจมตี: <span id="statAtk" class="text-rose-300 font-bold">15</span></div>
+                        <div class="text-zinc-400">ป้องกัน: <span id="statDef" class="text-sky-300 font-bold">0</span></div>
+                        <div class="text-zinc-400">Max HP: <span id="statMaxHp" class="text-emerald-300 font-bold">100</span></div>
+                        <div class="text-zinc-400">ความเร็ว: <span id="statSpd" class="text-amber-300 font-bold">203</span></div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Equipped Slots & Owned Gear -->
+                <div class="space-y-3">
+                    <div class="text-xs font-bold text-amber-300 uppercase tracking-wide">อุปกรณ์ที่สวมใส่อยู่</div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-black/40 p-2 rounded-xl border border-amber-500/20">
+                            <div class="text-zinc-400 text-[10px]">อาวุธ</div>
+                            <div id="eqSlotWeapon" class="font-bold text-amber-200 truncate">🗡️ ดาบมาตรฐาน</div>
+                        </div>
+                        <div class="bg-black/40 p-2 rounded-xl border border-white/10">
+                            <div class="text-zinc-400 text-[10px]">หมวก</div>
+                            <div id="eqSlotHelmet" class="font-bold text-zinc-300 truncate">- ว่าง -</div>
+                        </div>
+                        <div class="bg-black/40 p-2 rounded-xl border border-white/10">
+                            <div class="text-zinc-400 text-[10px]">ชุดเกราะ</div>
+                            <div id="eqSlotArmor" class="font-bold text-zinc-300 truncate">- ว่าง -</div>
+                        </div>
+                        <div class="bg-black/40 p-2 rounded-xl border border-white/10">
+                            <div class="text-zinc-400 text-[10px]">รองเท้า</div>
+                            <div id="eqSlotBoots" class="font-bold text-zinc-300 truncate">- ว่าง -</div>
+                        </div>
+                    </div>
+
+                    <div class="text-xs font-bold text-sky-300 uppercase tracking-wide pt-1">คลังอาวุธและอุปกรณ์ที่มี</div>
+                    <div id="charInventoryList" class="space-y-1.5 max-h-52 overflow-y-auto pr-1"></div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Camp / Shop Modal -->
+    <!-- Camp Modal (Potion & Upgrade only) -->
     <div id="shopModal" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-        <div class="hud-panel rounded-2xl p-5 w-full max-w-md border border-emerald-500/40">
-            <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-4">
-                <h2 class="text-xl font-bold text-emerald-400">⛺ แคมป์พักแรม & ร้านค้า</h2>
+        <div class="hud-panel rounded-2xl p-5 w-full max-w-md border border-emerald-500/40 max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-3">
+                <h2 class="text-xl font-bold text-emerald-400">⛺ แคมป์พักแรม (ยา & ตีบวก)</h2>
                 <button id="closeShop" class="text-zinc-400 hover:text-white text-xl cursor-pointer">&times;</button>
             </div>
 
-            <div class="flex justify-between items-center bg-black/40 p-3 rounded-xl mb-4 border border-amber-500/20">
+            <div class="flex justify-between items-center bg-black/40 p-2.5 rounded-xl mb-3 border border-amber-500/20">
                 <span class="text-sm text-zinc-300">เหรียญทองของคุณ:</span>
                 <span class="text-lg font-bold text-amber-400">🪙 <span id="shopGold">0</span></span>
             </div>
 
-            <div class="space-y-3">
+            <div class="overflow-y-auto space-y-2.5 pr-1 flex-1">
                 <!-- Potion -->
                 <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
                     <div>
@@ -273,7 +300,7 @@
                 <!-- Weapon Upgrade -->
                 <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
                     <div>
-                        <div class="font-bold text-amber-300">⚔️ ตีบวกอาวุธ <span id="shopWepLv" class="text-white text-xs">(Lv.0)</span></div>
+                        <div class="font-bold text-amber-300">⚒️ ตีบวกอาวุธ <span id="shopWepLv" class="text-white text-xs">(Lv.0)</span></div>
                         <div class="text-[11px] text-zinc-400">เพิ่มพลังโจมตีถาวร +6</div>
                     </div>
                     <button id="buyWeapon" class="btn-fantasy px-4 py-2 rounded-lg text-xs font-bold text-amber-300 cursor-pointer">
@@ -292,10 +319,38 @@
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <div class="mt-4 pt-3 border-t border-white/10 flex justify-between items-center text-xs text-zinc-400">
-                <span>บันทึกความคืบหน้าอัตโนมัติ</span>
-                <button id="btnSaveNow" class="text-emerald-400 hover:underline cursor-pointer">บันทึกทันที</button>
+    <!-- Separate Equipment Shop Modal -->
+    <div id="gearShopModal" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div class="hud-panel rounded-2xl p-5 w-full max-w-lg border border-amber-500/40 max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-3">
+                <h2 class="text-xl font-bold text-amber-400">🏪 ร้านค้าอุปกรณ์ & อาวุธ</h2>
+                <button id="closeGearShop" class="text-zinc-400 hover:text-white text-xl cursor-pointer">&times;</button>
+            </div>
+
+            <div class="flex justify-between items-center bg-black/40 p-2.5 rounded-xl mb-3 border border-amber-500/20">
+                <span class="text-sm text-zinc-300">เหรียญทองของคุณ:</span>
+                <span class="text-lg font-bold text-amber-400">🪙 <span id="gearShopGold">0</span></span>
+            </div>
+
+            <!-- Gear Shop Tabs -->
+            <div class="grid grid-cols-3 gap-1.5 mb-3">
+                <button data-tab="tabWeapons" class="shop-tab-btn btn-fantasy py-1.5 rounded-lg text-xs font-bold text-amber-200 cursor-pointer">⚔️ อาวุธ</button>
+                <button data-tab="tabArmor" class="shop-tab-btn btn-fantasy py-1.5 rounded-lg text-xs font-bold text-zinc-300 cursor-pointer">🛡️ เกราะ/หมวก</button>
+                <button data-tab="tabSell" class="shop-tab-btn btn-fantasy py-1.5 rounded-lg text-xs font-bold text-rose-300 cursor-pointer">💰 ขายของ</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-2.5 pr-1 flex-1">
+                <!-- Tab 1: Weapons -->
+                <div id="tabWeapons" class="shop-tab-content space-y-2"></div>
+
+                <!-- Tab 2: Armor / Helmet / Boots -->
+                <div id="tabArmor" class="shop-tab-content hidden space-y-2"></div>
+
+                <!-- Tab 3: Sell Unused Items -->
+                <div id="tabSell" class="shop-tab-content hidden space-y-2"></div>
             </div>
         </div>
     </div>
@@ -307,10 +362,10 @@
             <p class="text-zinc-400 text-sm mb-6">นักรบเงาได้ล้มลงในชั้นที่ <span id="goFloor" class="text-white font-bold">1</span> (Lv.<span id="goLv" class="text-white font-bold">1</span>)</p>
             <div class="flex flex-col gap-3">
                 <button id="btnRespawn" class="btn-fantasy py-3 rounded-xl font-bold text-amber-300 cursor-pointer">
-                    🔄 เกิดใหม่ที่ต้นชั้นนี้ (รักษาของ & เลเวล)
+                    🔄 เริ่มต่อในชั้นปัจจุบัน
                 </button>
-                <button id="btnResetGame" class="py-2.5 rounded-xl text-xs text-zinc-400 hover:text-white border border-white/10 cursor-pointer">
-                    เริ่มใหม่ทั้งหมด
+                <button id="btnRespawnLobby" class="btn-fantasy py-3 rounded-xl font-bold text-emerald-300 cursor-pointer">
+                    ⛺ กลับไปยัง Lobby (แคมป์พักแรม)
                 </button>
             </div>
         </div>
@@ -340,6 +395,36 @@
 (() => {
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
+
+    // Game Constants & State Variables
+    const SAVE_KEY = 'shadow_dungeon_rpg_save_v1';
+    const WORLD_W = 1280;
+    const WORLD_H = 880;
+
+    let gameState = 'menu'; // 'menu', 'playing', 'gameover'
+    let floor = 1;
+    let ngPlus = 0;
+    let wavePhase = 'lobby'; // 'lobby', 'monsters', 'boss', 'cleared'
+    let player = null;
+    let enemies = [];
+    let projectiles = [];
+    let aoeTelegraphs = [];
+    let poisonPools = [];
+    let shockwaves = [];
+    let particles = [];
+    let slashEffects = [];
+    let floatingTexts = [];
+    let torches = [];
+    let portal = null;
+    let lobbyPortal = null;
+    let lobbyCamp = null;
+    let lobbyShop = null;
+    let camera = { x: WORLD_W / 2, y: WORLD_H / 2 };
+    let keys = {};
+    let mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
+    let screenShake = 0;
+    let hitstopTimer = 0;
+    let lastTime = 0;
 
     // Web Audio API Sound Engine
     const AudioEngine = {
@@ -383,44 +468,27 @@
                 setTimeout(() => this.playTone('triangle', f, f, 0.22, 0.12), i * 80);
             });
         },
-        potion() { this.playTone('sine', 300, 700, 0.25, 0.12); },
-        bossRoar() { this.playTone('sawtooth', 110, 40, 0.55, 0.18); },
-        portal() { this.playTone('sine', 240, 880, 0.4, 0.12); }
+        potion() { this.playTone('sine', 400, 750, 0.22, 0.1); },
+        portal() { this.playTone('sine', 220, 880, 0.45, 0.14); }
     };
 
-    // World / Arena Constants
-    const WORLD_W = 1400;
-    const WORLD_H = 1000;
-    const SAVE_KEY = 'shadow_dungeon_rpg_save_v1';
-
-    // Game State
-    let gameState = 'menu'; // menu, playing, gameover, paused
-    let lastTime = 0;
-    let hitstopTimer = 0;
-    let screenShake = 0;
-    let floor = 1;
-    let ngPlus = 0;
-    let wavePhase = 'monsters'; // lobby, monsters, boss, cleared
-
-    // Input State
-    const keys = {};
-    const mouse = { x: 0, y: 0, worldX: WORLD_W / 2, worldY: WORLD_H / 2, down: false };
-
-    // Camera
-    const camera = { x: WORLD_W / 2, y: WORLD_H / 2 };
-
-    // Entities
-    let player;
-    let enemies = [];
-    let projectiles = [];
-    let particles = [];
-    let floatingTexts = [];
-    let slashEffects = [];
-    let aoeTelegraphs = [];
-    let shockwaves = [];
-    let poisonPools = [];
-    let portal = null;
-    let torches = [];
+    // Equipment Catalog
+    const EQUIPMENT_CATALOG = {
+        weapons: [
+            { id: 'sword', name: 'ดาบมาตรฐาน', desc: 'ฟันไว คอมโบ 3 จังหวะสมดุล', cost: 0, atkBonus: 0, icon: '🗡️' },
+            { id: 'greatsword', name: 'ดาบใหญ่ยักษ์', desc: 'ตีช้าลงแต่ดาเมจแรง x1.9 และกว้างมาก', cost: 120, atkBonus: 14, icon: '⚔️' },
+            { id: 'bow', name: 'ธนูนักล่า', desc: 'ยิงลูกธนูระยะไกล พุ่งเร็วแม่นยำ', cost: 140, atkBonus: 8, icon: '🏹' },
+            { id: 'staff', name: 'ไม้เท้าเวทมนตร์', desc: 'ยิงลูกไฟเวทระเบิดเป็นวงกว้าง (AoE)', cost: 160, atkBonus: 10, icon: '🪄' }
+        ],
+        armor: [
+            { id: 'helm_iron', slot: 'helmet', name: 'หมวกเหล็กอัศวิน', desc: 'Max HP +35, DEF +2', cost: 80, hp: 35, def: 2, spd: 0, icon: '🪖' },
+            { id: 'helm_shadow', slot: 'helmet', name: 'หมวกฮู้ดเงามืด', desc: 'Max HP +20, DEF +1, ความเร็ว +25', cost: 150, hp: 20, def: 1, spd: 25, icon: '🧢' },
+            { id: 'arm_plate', slot: 'armor', name: 'ชุดเกราะเหล็กกล้า', desc: 'Max HP +70, DEF +5', cost: 110, hp: 70, def: 5, spd: 0, icon: '🦺' },
+            { id: 'arm_dragon', slot: 'armor', name: 'เกราะเกล็ดมังกร', desc: 'Max HP +130, DEF +9', cost: 260, hp: 130, def: 9, spd: 0, icon: '🛡️' },
+            { id: 'boot_swift', slot: 'boots', name: 'รองเท้าวายุ', desc: 'ความเร็วเดิน +35, HP +15', cost: 90, hp: 15, def: 0, spd: 35, icon: '👢' },
+            { id: 'boot_shadow', slot: 'boots', name: 'รองเท้าก้าวเงา', desc: 'ความเร็วเดิน +60, DEF +2', cost: 190, hp: 25, def: 2, spd: 60, icon: '🥾' }
+        ]
+    };
 
     function createDefaultPlayer() {
         return {
@@ -441,6 +509,11 @@
             vit: 1,
             weaponLv: 0,
             armorLv: 0,
+            equippedWeapon: 'sword',
+            equippedHelmet: null,
+            equippedArmor: null,
+            equippedBoots: null,
+            ownedItems: ['sword'],
             dashTimer: 0,
             dashCooldown: 0,
             dashDirX: 0,
@@ -466,9 +539,25 @@
         };
     }
 
+    function getEquippedBonus() {
+        let hp = 0, def = 0, spd = 0, atk = 0;
+        const w = EQUIPMENT_CATALOG.weapons.find(x => x.id === player.equippedWeapon);
+        if (w) atk += w.atkBonus;
+        ['equippedHelmet', 'equippedArmor', 'equippedBoots'].forEach(slotKey => {
+            const item = EQUIPMENT_CATALOG.armor.find(x => x.id === player[slotKey]);
+            if (item) {
+                hp += item.hp;
+                def += item.def;
+                spd += item.spd;
+            }
+        });
+        return { hp, def, spd, atk };
+    }
+
     function recalcPlayerStats(healDiff = false) {
         const oldMax = player.maxHp;
-        player.maxHp = 80 + (player.lv - 1) * 15 + player.vit * 20 + player.armorLv * 15;
+        const eq = getEquippedBonus();
+        player.maxHp = 80 + (player.lv - 1) * 15 + player.vit * 20 + player.armorLv * 15 + eq.hp;
         if (healDiff && player.maxHp > oldMax) {
             player.hp += (player.maxHp - oldMax);
         }
@@ -476,13 +565,16 @@
     }
 
     function getPlayerAtk() {
-        return 12 + (player.lv - 1) * 3 + player.str * 3 + player.weaponLv * 6;
+        const eq = getEquippedBonus();
+        return 12 + (player.lv - 1) * 3 + player.str * 3 + player.weaponLv * 6 + eq.atk;
     }
     function getPlayerDef() {
-        return Math.floor(player.vit * 0.5) + player.armorLv * 2;
+        const eq = getEquippedBonus();
+        return Math.floor(player.vit * 0.5) + player.armorLv * 2 + eq.def;
     }
     function getPlayerSpeed() {
-        const base = Math.min(380, 195 + player.agi * 8);
+        const eq = getEquippedBonus();
+        const base = Math.min(430, 195 + player.agi * 8 + eq.spd);
         return (player.slowTimer > 0) ? base * 0.48 : base;
     }
     function getDashCooldownMax() {
@@ -595,13 +687,28 @@
         portal = {
             x: WORLD_W / 2,
             y: WORLD_H / 2 - 140,
-            radius: 44,
+            radius: 42,
             pulse: 0,
             targetFloor: floor,
             label: `ทางเข้าดันเจี้ยน (ชั้นที่ ${floor})`
         };
+        lobbyPortal = null;
 
-        showToast('⛺ ยินดีต้อนรับสู่แคมป์หน้าดันเจี้ยน เดินเข้าประตูวาร์ปเพื่อเริ่มลุย!', 'text-emerald-300');
+        // Camp tent (Potion & Upgrade) on the left of campfire
+        lobbyCamp = {
+            x: WORLD_W / 2 - 175,
+            y: WORLD_H / 2 + 25,
+            radius: 48
+        };
+
+        // Equipment & Weapon Shop on the right of campfire
+        lobbyShop = {
+            x: WORLD_W / 2 + 175,
+            y: WORLD_H / 2 + 25,
+            radius: 48
+        };
+
+        showToast('⛺ แคมป์ (ซ้าย) สำหรับยา/ตีบวก | 🏪 ร้านค้า (ขวา) สำหรับอาวุธ/เกราะ', 'text-emerald-300');
         updateHud();
     }
 
@@ -612,6 +719,9 @@
         aoeTelegraphs = [];
         poisonPools = [];
         portal = null;
+        lobbyPortal = null;
+        lobbyCamp = null;
+        lobbyShop = null;
         wavePhase = 'monsters';
 
         player.x = WORLD_W / 2;
@@ -694,23 +804,20 @@
         const ngScale = 1 + ngPlus * 0.75;
         const scale = (1 + (floor - 1) * 0.35) * ngScale;
         const bossConfigs = {
-            1: { key: 'king_slime', name: 'ราชาสไลม์ยักษ์', color: '#22c55e', radius: 42, hp: 380, atk: 18, speed: 72, exp: 160, gold: 80 },
-            2: { key: 'skeleton_warlord', name: 'ขุนพลโครงกระดูก', color: '#e4e4e7', radius: 28, hp: 480, atk: 24, speed: 92, exp: 230, gold: 120 },
-            3: { key: 'venom_spider', name: 'แมงมุมพิษเงามืด', color: '#581c87', radius: 34, hp: 580, atk: 26, speed: 108, exp: 310, gold: 160 },
-            4: { key: 'magma_golem', name: 'โกเลมหินลาวา', color: '#57534e', radius: 44, hp: 740, atk: 32, speed: 68, exp: 420, gold: 220 },
-            5: { key: 'dark_lord', name: 'จอมมารอัศวินทมิฬ', color: '#18181b', radius: 32, hp: 920, atk: 36, speed: 104, exp: 600, gold: 350 }
+            1: { bossKey: 'king_slime', name: 'ราชาสไลม์ยักษ์', color: '#22c55e', radius: 42, hp: 380, atk: 14, speed: 68, exp: 140, gold: 80 },
+            2: { bossKey: 'skeleton_warlord', name: 'ขุนพลโครงกระดูก', color: '#cbd5e1', radius: 34, hp: 520, atk: 18, speed: 92, exp: 200, gold: 120 },
+            3: { bossKey: 'venom_spider', name: 'แมงมุมพิษเงามืด', color: '#7e22ce', radius: 36, hp: 660, atk: 20, speed: 105, exp: 260, gold: 160 },
+            4: { bossKey: 'magma_golem', name: 'โกเลมหินลาวา', color: '#ea580c', radius: 46, hp: 850, atk: 26, speed: 62, exp: 340, gold: 220 },
+            5: { bossKey: 'dark_lord', name: 'จอมมารอัศวินทมิฬ', color: '#3b0764', radius: 38, hp: 1100, atk: 30, speed: 98, exp: 500, gold: 350 }
         };
-        const cfg = bossConfigs[((floor - 1) % 5) + 1];
-        const ngTag = ngPlus > 0 ? ` (NG+${ngPlus})` : '';
-
-        const bx = WORLD_W / 2;
-        const by = 220;
-
-        enemies.push({
+        const cfg = bossConfigs[Math.min(5, floor)] || bossConfigs[5];
+        const b = {
             type: 'boss',
-            bossKey: cfg.key,
-            name: cfg.name + ngTag,
-            x: bx, y: by, vx: 0, vy: 0,
+            bossKey: cfg.bossKey,
+            name: cfg.name,
+            x: WORLD_W / 2,
+            y: WORLD_H / 2 - 160,
+            vx: 0, vy: 0,
             radius: cfg.radius,
             hp: Math.round(cfg.hp * scale),
             maxHp: Math.round(cfg.hp * scale),
@@ -721,35 +828,24 @@
             color: cfg.color,
             hitFlash: 0,
             isBoss: true,
+            isSummon: false,
+            angle: 0,
+            animTime: 0,
             patternTimer: 1.8,
-            // Shared / specific boss timers & states
-            charging: false,
-            chargeTimer: 0,
-            chargeVx: 0,
-            chargeVy: 0,
-            jumping: false,
-            jumpPhase: 'none', // up, hover, down
-            jumpTimer: 0,
-            jumpTargetX: bx,
-            jumpTargetY: by,
-            aimLaserTimer: 0,
-            aimAngle: 0,
-            poolTimer: 0,
-            animTime: Math.random() * 10,
-            angle: Math.PI / 2,
-            attackState: 'idle', // idle, windup_cleave, aim_bow, windup_jump, windup_charge, windup_dark_wave
+            attackState: 'idle',
             attackTimer: 0,
             attackAngle: 0,
-            scaleX: 1, scaleY: 1
-        });
-
-        AudioEngine.bossRoar();
-        screenShake = 12;
-        showToast(`⚠️ บอสปรากฏตัว: ${cfg.name}${ngTag}!`, 'text-rose-400');
+            scaleX: 1, scaleY: 1,
+            jumping: false, jumpPhase: 'none', jumpTimer: 0, jumpTargetX: 0, jumpTargetY: 0,
+            charging: false, chargeTimer: 0, chargeVx: 0, chargeVy: 0, poolTimer: 0
+        };
+        enemies.push(b);
+        showToast(`⚠️ บอสปรากฏตัว: ${b.name}!`, 'text-rose-400');
+        screenShake = 10;
         updateHud();
     }
 
-    // Player Actions (3-Hit Combo with Slash Arc, Lunge & Squash/Stretch)
+    // Player Actions (Supports Sword, Greatsword, Bow & Magic Staff)
     function performAttack() {
         if (player.attackCooldown > 0 || gameState !== 'playing') return;
         const speedFactor = Math.max(0.55, 1 - player.agi * 0.025);
@@ -757,47 +853,107 @@
 
         const aimAngle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
         player.angle = aimAngle;
+        const wep = player.equippedWeapon;
 
-        // Cycle 3-hit combo
-        const step = player.comboStep;
-        player.comboStep = (player.comboStep + 1) % 3;
-        player.comboResetTimer = 0.85;
+        // === BOW (Ranged Fast Arrow) ===
+        if (wep === 'bow') {
+            player.attackCooldown = 0.32 * speedFactor;
+            player.swingTimer = 0.14;
+            player.swingDuration = 0.14;
+            player.swingStartAngle = -0.15;
+            player.swingEndAngle = 0.15;
+            projectiles.push({
+                fromPlayer: true,
+                kind: 'player_arrow',
+                x: player.x + Math.cos(aimAngle) * 20,
+                y: player.y + Math.sin(aimAngle) * 20,
+                vx: Math.cos(aimAngle) * 560,
+                vy: Math.sin(aimAngle) * 560,
+                radius: 7,
+                dmg: Math.round(getPlayerAtk() * 1.1),
+                color: '#38bdf8',
+                angle: aimAngle,
+                life: 1.4
+            });
+            return;
+        }
 
-        let range = 78;
-        let arc = Math.PI * 0.82;
-        let dmgMult = 1.0;
-        let colors = ['#ffffff', '#38bdf8', 'rgba(56, 189, 248, 0)'];
-        let swingDur = 0.18 * speedFactor;
-        let startOff = -1.25;
-        let endOff = 1.25;
-        let lungeSpeed = 190;
-        let swingType = 'slash';
+        // === MAGIC STAFF (Ranged AoE Fireball) ===
+        if (wep === 'staff') {
+            player.attackCooldown = 0.48 * speedFactor;
+            player.swingTimer = 0.2;
+            player.swingDuration = 0.2;
+            player.swingStartAngle = -0.5;
+            player.swingEndAngle = 0.5;
+            projectiles.push({
+                fromPlayer: true,
+                kind: 'player_magic',
+                x: player.x + Math.cos(aimAngle) * 22,
+                y: player.y + Math.sin(aimAngle) * 22,
+                vx: Math.cos(aimAngle) * 400,
+                vy: Math.sin(aimAngle) * 400,
+                radius: 12,
+                dmg: Math.round(getPlayerAtk() * 1.35),
+                color: '#c084fc',
+                life: 1.35
+            });
+            return;
+        }
 
-        if (step === 0) {
-            // Combo 1: Right to Left (Cyan-White)
-            startOff = 1.3; endOff = -1.25;
-            player.attackCooldown = 0.24 * speedFactor;
-            player.scaleX = 1.22; player.scaleY = 0.82;
-        } else if (step === 1) {
-            // Combo 2: Left to Right (Sky-Gold)
-            startOff = -1.3; endOff = 1.25;
-            dmgMult = 1.15;
-            colors = ['#fef9c3', '#60a5fa', 'rgba(96, 165, 250, 0)'];
-            player.attackCooldown = 0.26 * speedFactor;
-            player.scaleX = 1.25; player.scaleY = 0.8;
+        // === MELEE: FIST, SWORD OR GREATSWORD ===
+        const isFist = (!player.equippedWeapon || wep === 'fist');
+        const isGreat = (wep === 'greatsword');
+        const step = isGreat ? 2 : player.comboStep;
+        if (!isGreat) {
+            player.comboStep = (player.comboStep + 1) % 3;
+            player.comboResetTimer = 0.85;
+        }
+
+        let range = isFist ? 52 : (isGreat ? 118 : 78);
+        let arc = isFist ? Math.PI * 0.65 : (isGreat ? Math.PI * 1.4 : Math.PI * 0.82);
+        let dmgMult = isFist ? 0.65 : (isGreat ? 1.9 : 1.0);
+        let colors = isFist
+            ? ['#ffffff', '#fde68a', 'rgba(253, 230, 138, 0)']
+            : (isGreat
+                ? ['#ffffff', '#fb923c', 'rgba(249, 115, 22, 0)']
+                : ['#ffffff', '#38bdf8', 'rgba(56, 189, 248, 0)']);
+        let swingDur = (isFist ? 0.12 : (isGreat ? 0.34 : 0.18)) * speedFactor;
+        let startOff = isFist ? -0.9 : (isGreat ? -2.0 : -1.25);
+        let endOff = isFist ? 0.9 : (isGreat ? 2.0 : 1.25);
+        let lungeSpeed = isFist ? 140 : (isGreat ? 220 : 190);
+        let swingType = isGreat ? 'heavy' : 'slash';
+
+        if (isFist) {
+            player.attackCooldown = 0.16 * speedFactor;
+            player.scaleX = 1.18; player.scaleY = 0.85;
+        } else if (!isGreat) {
+            if (step === 0) {
+                startOff = 1.3; endOff = -1.25;
+                player.attackCooldown = 0.24 * speedFactor;
+                player.scaleX = 1.22; player.scaleY = 0.82;
+            } else if (step === 1) {
+                startOff = -1.3; endOff = 1.25;
+                dmgMult = 1.15;
+                colors = ['#fef9c3', '#60a5fa', 'rgba(96, 165, 250, 0)'];
+                player.attackCooldown = 0.26 * speedFactor;
+                player.scaleX = 1.25; player.scaleY = 0.8;
+            } else {
+                range = 102;
+                arc = Math.PI * 1.32;
+                dmgMult = 1.5;
+                lungeSpeed = 300;
+                swingDur = 0.24 * speedFactor;
+                startOff = -1.85; endOff = 1.85;
+                colors = ['#ffffff', '#facc15', 'rgba(245, 158, 11, 0)'];
+                player.attackCooldown = 0.36 * speedFactor;
+                player.scaleX = 1.35; player.scaleY = 0.72;
+                swingType = 'heavy';
+                screenShake = Math.max(screenShake, 3);
+            }
         } else {
-            // Combo 3: Heavy Wide Cleave (Gold-Amber)
-            range = 102;
-            arc = Math.PI * 1.32;
-            dmgMult = 1.5;
-            lungeSpeed = 300;
-            swingDur = 0.24 * speedFactor;
-            startOff = -1.85; endOff = 1.85;
-            colors = ['#ffffff', '#facc15', 'rgba(245, 158, 11, 0)'];
-            player.attackCooldown = 0.36 * speedFactor;
-            player.scaleX = 1.35; player.scaleY = 0.72;
-            swingType = 'heavy';
-            screenShake = Math.max(screenShake, 3);
+            player.attackCooldown = 0.62 * speedFactor;
+            player.scaleX = 1.4; player.scaleY = 0.68;
+            screenShake = Math.max(screenShake, 5);
         }
 
         player.swingTimer = swingDur;
@@ -828,6 +984,7 @@
         let hitAny = false;
         for (let i = enemies.length - 1; i >= 0; i--) {
             const e = enemies[i];
+            if (e.isBoss && e.jumping && e.jumpPhase === 'hover') continue;
             const dist = Math.hypot(e.x - player.x, e.y - player.y);
             if (dist <= range + e.radius) {
                 const angToEnemy = Math.atan2(e.y - player.y, e.x - player.x);
@@ -884,6 +1041,8 @@
 
         if (e.hp <= 0) {
             killEnemy(e);
+        } else if (e.isBoss) {
+            updateHud();
         }
     }
 
@@ -909,14 +1068,22 @@
                 showToast('🏆 พิชิตดันเจี้ยนครบทั้ง 5 ชั้นแล้ว!', 'text-amber-300');
             } else {
                 portal = {
-                    x: WORLD_W / 2,
+                    x: WORLD_W / 2 + 120,
                     y: WORLD_H / 2,
                     radius: 40,
                     pulse: 0,
                     targetFloor: floor + 1,
-                    label: `ประตูวาร์ปไปชั้นที่ ${floor + 1}`
+                    label: `ไปต่อชั้นที่ ${floor + 1}`
                 };
-                showToast(`🎉 ปราบบอสสำเร็จ! เดินเข้าประตูวาร์ปเพื่อไปชั้นที่ ${floor + 1}`, 'text-emerald-400');
+                lobbyPortal = {
+                    x: WORLD_W / 2 - 120,
+                    y: WORLD_H / 2,
+                    radius: 40,
+                    pulse: 0,
+                    targetFloor: floor + 1,
+                    label: `กลับสู่ Lobby (แคมป์)`
+                };
+                showToast(`🎉 ปราบบอสสำเร็จ! เลือกเข้าประตูกลับ Lobby หรือไปต่อชั้นที่ ${floor + 1}`, 'text-emerald-400');
             }
             saveGame();
         } else if (wavePhase === 'monsters' && enemies.length === 0) {
@@ -1106,6 +1273,16 @@
             if (Math.hypot(player.x - portal.x, player.y - portal.y) < portal.radius + player.radius) {
                 AudioEngine.portal();
                 startFloor(portal.targetFloor || (floor + 1));
+                return;
+            }
+        }
+        if (lobbyPortal) {
+            lobbyPortal.pulse += dt * 4;
+            if (Math.hypot(player.x - lobbyPortal.x, player.y - lobbyPortal.y) < lobbyPortal.radius + player.radius) {
+                AudioEngine.portal();
+                floor = lobbyPortal.targetFloor || (floor + 1);
+                saveGame();
+                startLobby();
                 return;
             }
         }
@@ -1504,7 +1681,34 @@
                 projectiles.splice(i, 1);
                 continue;
             }
-            if (Math.hypot(p.x - player.x, p.y - player.y) < p.radius + player.radius) {
+            if (p.fromPlayer) {
+                let hit = false;
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const e = enemies[j];
+                    if (e.isBoss && e.jumping && e.jumpPhase === 'hover') continue;
+                    if (Math.hypot(p.x - e.x, p.y - e.y) < p.radius + e.radius) {
+                        hit = true;
+                        const ang = Math.atan2(p.vy, p.vx);
+                        const isCrit = Math.random() < (0.1 + player.agi * 0.01);
+                        const finalDmg = Math.round(p.dmg * (isCrit ? 1.55 : 1));
+                        if (p.kind === 'player_magic') {
+                            // AoE splash damage around hit point
+                            shockwaves.push({ x: p.x, y: p.y, radius: 10, maxRadius: 85, color: '#c084fc', life: 0.28, maxLife: 0.28 });
+                            spawnParticles(p.x, p.y, '#c084fc', 14, 150);
+                            enemies.forEach(t => {
+                                if (Math.hypot(t.x - p.x, t.y - p.y) < 85 + t.radius) {
+                                    damageEnemy(t, finalDmg, ang, isCrit, true);
+                                }
+                            });
+                        } else {
+                            damageEnemy(e, finalDmg, ang, isCrit, false);
+                        }
+                        AudioEngine.hit();
+                        break;
+                    }
+                }
+                if (hit) projectiles.splice(i, 1);
+            } else if (Math.hypot(p.x - player.x, p.y - player.y) < p.radius + player.radius) {
                 if (p.kind === 'web') {
                     player.slowTimer = 2.2;
                     spawnText(player.x, player.y - 34, 'ติดใย! (ช้าลง)', '#e2e8f0', 14);
@@ -1616,110 +1820,251 @@
             ctx.beginPath();
             ctx.arc(cx, cy, 5, 0, Math.PI * 2);
             ctx.fill();
+
+            // Draw Camp / Shop Tent inside Lobby
+            if (lobbyCamp) {
+                const tx = lobbyCamp.x;
+                const ty = lobbyCamp.y;
+                const nearCamp = Math.hypot(player.x - tx, player.y - ty) < lobbyCamp.radius + 55;
+
+                // Tent shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.ellipse(tx, ty + 28, 46, 16, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tent body
+                ctx.fillStyle = nearCamp ? '#059669' : '#047857';
+                ctx.beginPath();
+                ctx.moveTo(tx, ty - 34);
+                ctx.lineTo(tx - 42, ty + 24);
+                ctx.lineTo(tx + 42, ty + 24);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = nearCamp ? '#6ee7b7' : '#34d399';
+                ctx.lineWidth = nearCamp ? 3 : 2;
+                ctx.stroke();
+
+                // Tent entrance flap
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath();
+                ctx.moveTo(tx, ty - 2);
+                ctx.lineTo(tx - 14, ty + 24);
+                ctx.lineTo(tx + 14, ty + 24);
+                ctx.closePath();
+                ctx.fill();
+
+                // Label above tent
+                ctx.font = 'bold 14px Kanit';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#000';
+                ctx.fillText('⛺ แคมป์ (ยา & ตีบวก)', tx + 1, ty - 43);
+                ctx.fillStyle = nearCamp ? '#fde047' : '#6ee7b7';
+                ctx.fillText('⛺ แคมป์ (ยา & ตีบวก)', tx, ty - 44);
+
+                if (nearCamp) {
+                    ctx.font = 'bold 13px Kanit';
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillText('[E] เปิดแคมป์', tx, ty + 48);
+                }
+            }
+
+            // Draw Separate Equipment & Weapon Shop inside Lobby
+            if (lobbyShop) {
+                const sx = lobbyShop.x;
+                const sy = lobbyShop.y;
+                const nearShop = Math.hypot(player.x - sx, player.y - sy) < lobbyShop.radius + 55;
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.ellipse(sx, sy + 28, 48, 16, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Wooden shop stall body
+                ctx.fillStyle = nearShop ? '#92400e' : '#78350f';
+                ctx.fillRect(sx - 38, sy - 10, 76, 36);
+                ctx.strokeStyle = nearShop ? '#fde047' : '#d97706';
+                ctx.lineWidth = nearShop ? 3 : 2;
+                ctx.strokeRect(sx - 38, sy - 10, 76, 36);
+
+                // Striped awning roof
+                ctx.fillStyle = nearShop ? '#d97706' : '#b45309';
+                ctx.beginPath();
+                ctx.moveTo(sx - 46, sy - 8);
+                ctx.lineTo(sx - 36, sy - 34);
+                ctx.lineTo(sx + 36, sy - 34);
+                ctx.lineTo(sx + 46, sy - 8);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Label above shop
+                ctx.font = 'bold 14px Kanit';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#000';
+                ctx.fillText('🏪 ร้านค้าอาวุธ & เกราะ', sx + 1, sy - 43);
+                ctx.fillStyle = nearShop ? '#fde047' : '#fbbf24';
+                ctx.fillText('🏪 ร้านค้าอาวุธ & เกราะ', sx, sy - 44);
+
+                if (nearShop) {
+                    ctx.font = 'bold 13px Kanit';
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillText('[E] เปิดร้านค้าอุปกรณ์', sx, sy + 48);
+                }
+            }
         }
 
-        // Draw Warp Portal (Entrance & Next Floor Guide)
+        // Draw Portal (Entrance in Lobby & Next Floor Portal after Boss)
         if (portal) {
             ctx.save();
             ctx.translate(portal.x, portal.y);
-            const r = portal.radius + Math.sin(portal.pulse) * 5;
-            const isEntrance = wavePhase === 'lobby';
-            const glowColor = isEntrance ? 'rgba(56, 189, 248, 0.45)' : 'rgba(52, 211, 153, 0.45)';
-            const ringColor = isEntrance ? '#38bdf8' : '#34d399';
+            const pulseR = portal.radius + Math.sin(portal.pulse || 0) * 6;
 
-            // Outer Glow
-            const pg = ctx.createRadialGradient(0, 0, 6, 0, 0, r * 2.1);
-            pg.addColorStop(0, glowColor);
-            pg.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = pg;
+            // Outer glow
+            const pGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, pulseR + 28);
+            pGrad.addColorStop(0, 'rgba(56, 189, 248, 0.7)');
+            pGrad.addColorStop(0.55, 'rgba(139, 92, 246, 0.45)');
+            pGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = pGrad;
             ctx.beginPath();
-            ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+            ctx.arc(0, 0, pulseR + 28, 0, Math.PI * 2);
             ctx.fill();
 
-            // Swirling outer ring
-            ctx.strokeStyle = ringColor;
+            // Inner dark vortex
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, portal.radius * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rotating magic ring
+            ctx.save();
+            ctx.rotate(performance.now() * 0.0022);
+            ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 4;
             ctx.setLineDash([12, 8]);
-            ctx.save();
-            ctx.rotate(portal.pulse * 0.6);
             ctx.beginPath();
-            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+
+            // Inner counter-rotating ring
+            ctx.save();
+            ctx.rotate(-performance.now() * 0.003);
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, portal.radius * 0.65, 0, Math.PI * 1.4);
             ctx.stroke();
             ctx.restore();
 
-            // Inner vortex core
-            ctx.fillStyle = isEntrance ? 'rgba(14, 165, 233, 0.35)' : 'rgba(16, 185, 129, 0.35)';
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Floating label
-            ctx.font = 'bold 16px Kanit';
+            // Portal Label
+            ctx.font = 'bold 15px Kanit';
             ctx.textAlign = 'center';
             ctx.fillStyle = '#000';
-            ctx.fillText(portal.label || 'ประตูวาร์ป', 1, -r - 17);
-            ctx.fillStyle = isEntrance ? '#7dd3fc' : '#6ee7b7';
-            ctx.fillText(portal.label || 'ประตูวาร์ป', 0, -r - 18);
+            ctx.fillText(`🌀 ${portal.label}`, 1, -portal.radius - 17);
+            ctx.fillStyle = '#bae6fd';
+            ctx.fillText(`🌀 ${portal.label}`, 0, -portal.radius - 18);
+
+            // Guide arrow pointing to portal if player is far away
+            const distToPortal = Math.hypot(player.x - portal.x, player.y - portal.y);
+            if (distToPortal > 130) {
+                const arrowBounce = Math.sin(performance.now() * 0.008) * 6;
+                ctx.font = 'bold 20px Kanit';
+                ctx.fillStyle = '#fde047';
+                ctx.fillText('▼', 0, -portal.radius - 38 + arrowBounce);
+            }
+            ctx.restore();
+        }
+
+        // Draw Return-to-Lobby Portal (Green) after defeating Boss
+        if (lobbyPortal) {
+            ctx.save();
+            ctx.translate(lobbyPortal.x, lobbyPortal.y);
+            const pulseR = lobbyPortal.radius + Math.sin(lobbyPortal.pulse || 0) * 6;
+
+            // Outer emerald glow
+            const lGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, pulseR + 28);
+            lGrad.addColorStop(0, 'rgba(52, 211, 153, 0.7)');
+            lGrad.addColorStop(0.55, 'rgba(16, 185, 129, 0.45)');
+            lGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+            ctx.fillStyle = lGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, pulseR + 28, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Inner dark vortex
+            ctx.fillStyle = '#064e3b';
+            ctx.beginPath();
+            ctx.arc(0, 0, lobbyPortal.radius * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rotating magic ring
+            ctx.save();
+            ctx.rotate(performance.now() * 0.0022);
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([12, 8]);
+            ctx.beginPath();
+            ctx.arc(0, 0, pulseR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
             ctx.restore();
 
-            // Directional guide arrow if player is far from portal
-            const pDist = Math.hypot(portal.x - player.x, portal.y - player.y);
-            if (pDist > 120) {
-                const pAng = Math.atan2(portal.y - player.y, portal.x - player.x);
-                const ax = player.x + Math.cos(pAng) * 56;
-                const ay = player.y + Math.sin(pAng) * 56;
-                ctx.save();
-                ctx.translate(ax, ay);
-                ctx.rotate(pAng);
-                ctx.fillStyle = isEntrance ? '#38bdf8' : '#34d399';
-                ctx.beginPath();
-                ctx.moveTo(10, 0);
-                ctx.lineTo(-6, -7);
-                ctx.lineTo(-6, 7);
-                ctx.closePath();
-                ctx.fill();
-                ctx.restore();
-            }
+            // Inner counter-rotating ring
+            ctx.save();
+            ctx.rotate(-performance.now() * 0.003);
+            ctx.strokeStyle = '#a7f3d0';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, lobbyPortal.radius * 0.65, 0, Math.PI * 1.4);
+            ctx.stroke();
+            ctx.restore();
+
+            // Portal Label
+            ctx.font = 'bold 15px Kanit';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#000';
+            ctx.fillText(`⛺ ${lobbyPortal.label}`, 1, -lobbyPortal.radius - 17);
+            ctx.fillStyle = '#a7f3d0';
+            ctx.fillText(`⛺ ${lobbyPortal.label}`, 0, -lobbyPortal.radius - 18);
+            ctx.restore();
         }
 
         // Draw Enemies & Bosses
         enemies.forEach(e => {
-            ctx.save();
-            // King Slime mid-air jump telegraph shadow
-            if (e.isBoss && e.bossKey === 'king_slime' && e.jumping) {
-                ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+            // King Slime Jump Slam Telegraph Circle (red warning ring on ground)
+            if (e.isBoss && e.bossKey === 'king_slime' && e.jumping && e.jumpPhase === 'hover') {
+                const progress = 1 - Math.max(0, e.jumpTimer / 0.65);
+                ctx.save();
+                ctx.translate(e.jumpTargetX, e.jumpTargetY);
+                // Outer warning circle
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
                 ctx.beginPath();
-                ctx.ellipse(e.jumpTargetX, e.jumpTargetY, e.radius * 1.15, e.radius * 0.7, 0, 0, Math.PI * 2);
+                ctx.arc(0, 0, 115, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = '#fb7185';
+                ctx.strokeStyle = '#ef4444';
                 ctx.lineWidth = 3;
                 ctx.stroke();
+                // Inner expanding fill showing exact impact timing
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.38)';
+                ctx.beginPath();
+                ctx.arc(0, 0, 115 * progress, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                return;
             }
 
-            const yOffset = (e.isBoss && e.jumping && e.jumpPhase === 'hover') ? -110 : 0;
-            ctx.translate(e.x, e.y + yOffset);
+            ctx.save();
+            ctx.translate(e.x, e.y);
             ctx.scale(e.scaleX || 1, e.scaleY || 1);
 
-            // Ground shadow
-            if (!(e.isBoss && e.jumping)) {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-                ctx.beginPath();
-                ctx.ellipse(0, e.radius * 0.85, e.radius * 0.85, e.radius * 0.32, 0, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // Skeleton Warlord laser telegraph
-            if (e.isBoss && e.bossKey === 'skeleton_warlord' && e.aimLaserTimer > 0) {
-                ctx.save();
-                ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
-                ctx.lineWidth = 2;
-                ctx.setLineDash([8, 6]);
-                ctx.beginPath();
-                ctx.moveTo(0, 0);
-                ctx.lineTo(Math.cos(e.aimAngle) * 520, Math.sin(e.aimAngle) * 520);
-                ctx.stroke();
-                ctx.restore();
-            }
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.beginPath();
+            ctx.ellipse(0, e.radius * 0.9, e.radius * 0.85, e.radius * 0.35, 0, 0, Math.PI * 2);
+            ctx.fill();
 
             // Body drawing
             const isFlashing = e.hitFlash > 0 || (e.attackState && e.attackState.startsWith('windup') && Math.sin(performance.now() * 0.04) > 0);
@@ -1816,22 +2161,83 @@
         ctx.ellipse(0, player.radius * 0.9, player.radius * 0.9, player.radius * 0.35, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Body
-        ctx.fillStyle = player.hitFlash > 0 ? '#ffffff' : (player.slowTimer > 0 ? '#94a3b8' : '#38bdf8');
+        // Player Body (Cloak, Head & Eyes)
+        ctx.save();
+        if (player.invulnTimer > 0 && player.dashTimer > 0) {
+            ctx.globalAlpha = 0.65;
+        }
+        const bodyFlash = player.hitFlash > 0;
+        // Flowing cloak behind player
+        ctx.fillStyle = bodyFlash ? '#ffffff' : '#1e3a8a';
+        ctx.beginPath();
+        ctx.arc(0, 2, player.radius * 1.05, 0, Math.PI * 2);
+        ctx.fill();
+        // Main armor body
+        ctx.fillStyle = bodyFlash ? '#ffffff' : (player.slowTimer > 0 ? '#94a3b8' : '#38bdf8');
         ctx.beginPath();
         ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = player.invulnTimer > 0 ? '#fde047' : '#0284c7';
+        ctx.strokeStyle = player.dashTimer > 0 ? '#6ee7b7' : '#e0f2fe';
         ctx.lineWidth = 2.5;
         ctx.stroke();
 
-        // Sword
+        // Glowing eyes facing aim direction
+        ctx.rotate(player.angle);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(6, -5, 3, 0, Math.PI * 2);
+        ctx.arc(6, 5, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(7, -5, 1.4, 0, Math.PI * 2);
+        ctx.arc(7, 5, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Weapon / Fist
         ctx.save();
         ctx.rotate(player.angle + player.swingAngleOffset);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(player.radius - 2, -3, 28, 6);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(player.radius - 4, -7, 4, 14);
+        const curWep = player.equippedWeapon;
+        if (!curWep) {
+            // Unarmed Fist
+            ctx.fillStyle = '#fde68a';
+            ctx.beginPath();
+            ctx.arc(player.radius + (player.swingTimer > 0 ? 12 : 4), 0, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        } else if (curWep === 'greatsword') {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(player.radius - 2, -5, 44, 10);
+            ctx.fillStyle = '#f97316';
+            ctx.fillRect(player.radius - 4, -10, 6, 20);
+        } else if (curWep === 'bow') {
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(player.radius - 2, 0, 18, -Math.PI * 0.45, Math.PI * 0.45);
+            ctx.stroke();
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(player.radius + 1, -17);
+            ctx.lineTo(player.radius + 1, 17);
+            ctx.stroke();
+        } else if (curWep === 'staff') {
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(player.radius - 2, -2.5, 34, 5);
+            ctx.fillStyle = '#c084fc';
+            ctx.beginPath();
+            ctx.arc(player.radius + 32, 0, 7, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(player.radius - 2, -3, 28, 6);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(player.radius - 4, -7, 4, 14);
+        }
         ctx.restore();
 
         ctx.restore();
@@ -1865,6 +2271,19 @@
                 ctx.arc(0, 0, s.radius * (1.1 - pct * 0.4), 0, Math.PI * 2);
                 ctx.stroke();
             }
+            ctx.restore();
+        });
+
+        // Draw Shockwaves (from King Slime Slam, Magma Golem, Magic Staff AoE)
+        shockwaves.forEach(sw => {
+            const pct = Math.max(0, sw.life / sw.maxLife);
+            ctx.save();
+            ctx.globalAlpha = pct;
+            ctx.strokeStyle = sw.color || '#4ade80';
+            ctx.lineWidth = 6 * pct + 2;
+            ctx.beginPath();
+            ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+            ctx.stroke();
             ctx.restore();
         });
 
@@ -1971,6 +2390,10 @@
         }
 
         // Stats Modal update
+        const headerTitleEl = document.getElementById('charHeaderTitle');
+        if (headerTitleEl) headerTitleEl.textContent = `Lv.${player.lv} นักรบเงา`;
+        const ratingEl = document.getElementById('charRatingVal');
+        if (ratingEl) ratingEl.textContent = Math.round(getPlayerAtk() * 6 + getPlayerDef() * 14 + player.maxHp * 0.5);
         document.getElementById('modalStatPoints').textContent = player.statPoints;
         document.getElementById('valStr').textContent = player.str;
         document.getElementById('valAgi').textContent = player.agi;
@@ -1988,6 +2411,8 @@
         const wepCost = 50 + player.weaponLv * 35;
         const armCost = 50 + player.armorLv * 35;
         document.getElementById('shopGold').textContent = player.gold;
+        const gearGoldEl = document.getElementById('gearShopGold');
+        if (gearGoldEl) gearGoldEl.textContent = player.gold;
         document.getElementById('shopWepLv').textContent = `(Lv.${player.weaponLv})`;
         document.getElementById('shopArmLv').textContent = `(Lv.${player.armorLv})`;
         document.getElementById('buyWeapon').textContent = `อัปเกรด (${wepCost}🪙)`;
@@ -1995,69 +2420,274 @@
         document.getElementById('buyPotion').disabled = player.gold < 25;
         document.getElementById('buyWeapon').disabled = player.gold < wepCost;
         document.getElementById('buyArmor').disabled = player.gold < armCost;
+
+        renderShopEquipment();
+        renderCharEquipment();
     }
 
-    function updateHudDash() {
-        const maxCd = getDashCooldownMax();
-        const readyPct = Math.max(0, Math.min(100, (1 - player.dashCooldown / maxCd) * 100));
-        document.getElementById('hudDashBar').style.width = `${readyPct}%`;
+    function renderShopEquipment() {
+        const wepContainer = document.getElementById('tabWeapons');
+        const armContainer = document.getElementById('tabArmor');
+        const sellContainer = document.getElementById('tabSell');
+        if (!wepContainer || !armContainer || !player) return;
+
+        wepContainer.innerHTML = EQUIPMENT_CATALOG.weapons.map(item => {
+            const owned = player.ownedItems.includes(item.id);
+            const equipped = player.equippedWeapon === item.id;
+            return `
+                <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl">
+                    <div class="min-w-0 pr-2">
+                        <div class="font-bold text-xs text-amber-200">${item.icon} ${item.name}</div>
+                        <div class="text-[11px] text-zinc-400">${item.desc}</div>
+                    </div>
+                    <button data-shop-type="weapon" data-shop-id="${item.id}" class="btn-shop-buy btn-fantasy px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${equipped ? 'text-emerald-400' : 'text-amber-300'} cursor-pointer" ${(equipped || (!owned && player.gold < item.cost)) ? 'disabled' : ''}>
+                        ${equipped ? 'ใช้อยู่' : (owned ? 'สวมใส่' : `${item.cost}🪙`)}
+                    </button>
+                </div>
+            `;
+        }).join('');
+
+        armContainer.innerHTML = EQUIPMENT_CATALOG.armor.map(item => {
+            const owned = player.ownedItems.includes(item.id);
+            const slotKey = item.slot === 'helmet' ? 'equippedHelmet' : (item.slot === 'armor' ? 'equippedArmor' : 'equippedBoots');
+            const equipped = player[slotKey] === item.id;
+            return `
+                <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl">
+                    <div class="min-w-0 pr-2">
+                        <div class="font-bold text-xs text-sky-200">${item.icon} ${item.name}</div>
+                        <div class="text-[11px] text-zinc-400">${item.desc}</div>
+                    </div>
+                    <button data-shop-type="armor" data-shop-id="${item.id}" class="btn-shop-buy btn-fantasy px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${equipped ? 'text-emerald-400' : 'text-sky-300'} cursor-pointer" ${(equipped || (!owned && player.gold < item.cost)) ? 'disabled' : ''}>
+                        ${equipped ? 'ใช้อยู่' : (owned ? 'สวมใส่' : `${item.cost}🪙`)}
+                    </button>
+                </div>
+            `;
+        }).join('');
+
+        document.querySelectorAll('.btn-shop-buy').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.shopId;
+                const type = btn.dataset.shopType;
+                const list = type === 'weapon' ? EQUIPMENT_CATALOG.weapons : EQUIPMENT_CATALOG.armor;
+                const item = list.find(x => x.id === id);
+                if (!item) return;
+
+                if (!player.ownedItems.includes(id)) {
+                    if (player.gold < item.cost) return;
+                    player.gold -= item.cost;
+                    player.ownedItems.push(id);
+                    AudioEngine.coin();
+                    showToast(`ซื้อ ${item.name} สำเร็จ!`, 'text-emerald-400');
+                }
+                if (type === 'weapon') {
+                    player.equippedWeapon = id;
+                } else {
+                    const slotKey = item.slot === 'helmet' ? 'equippedHelmet' : (item.slot === 'armor' ? 'equippedArmor' : 'equippedBoots');
+                    player[slotKey] = id;
+                    recalcPlayerStats(true);
+                }
+                updateHud();
+                saveGame();
+            });
+        });
     }
 
-    // Main Animation Loop
-    function gameLoop(timestamp) {
-        const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
-        lastTime = timestamp;
+    function renderCharEquipment() {
+        const listEl = document.getElementById('charInventoryList');
+        if (!listEl || !player) return;
 
-        update(dt);
-        render();
-        requestAnimationFrame(gameLoop);
-    }
-
-    // Resize Handler
-    function resize() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    // Event Listeners
-    window.addEventListener('keydown', e => {
-        keys[e.code] = true;
-        if (gameState === 'playing') {
-            if (e.code === 'Space') { e.preventDefault(); performDash(); }
-            if (e.code === 'KeyJ' || e.code === 'Enter') performAttack();
-            if (e.code === 'KeyH' || e.code === 'KeyQ') usePotion();
-            if (e.code === 'KeyC') toggleModal('statsModal');
-            if (e.code === 'KeyB' || e.code === 'KeyV') toggleModal('shopModal');
+        // Ensure 12-slot inventory array is synced with ownedItems
+        if (!Array.isArray(player.inventorySlots) || player.inventorySlots.length < 12) {
+            player.inventorySlots = Array(12).fill(null);
+            player.ownedItems.forEach((id, i) => {
+                if (i < 12) player.inventorySlots[i] = id;
+            });
+        } else {
+            player.ownedItems.forEach(id => {
+                if (!player.inventorySlots.includes(id)) {
+                    const emptyIdx = player.inventorySlots.indexOf(null);
+                    if (emptyIdx !== -1) player.inventorySlots[emptyIdx] = id;
+                }
+            });
         }
-    });
-    window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-    canvas.addEventListener('mousemove', e => {
-        const rect = canvas.getBoundingClientRect();
-        mouse.x = e.clientX - rect.left;
-        mouse.y = e.clientY - rect.top;
-    });
-    canvas.addEventListener('mousedown', e => {
-        if (e.button === 0) {
-            AudioEngine.init();
-            mouse.down = true;
-            performAttack();
-        }
-    });
-    window.addEventListener('mouseup', e => {
-        if (e.button === 0) mouse.down = false;
-    });
+        const findItem = (id) => {
+            if (!id) return null;
+            const w = EQUIPMENT_CATALOG.weapons.find(x => x.id === id);
+            if (w) return { ...w, type: 'weapon', slotKey: 'equippedWeapon' };
+            const a = EQUIPMENT_CATALOG.armor.find(x => x.id === id);
+            if (a) {
+                const slotKey = a.slot === 'helmet' ? 'equippedHelmet' : (a.slot === 'armor' ? 'equippedArmor' : 'equippedBoots');
+                return { ...a, type: 'armor', slotKey };
+            }
+            return null;
+        };
 
-    function toggleModal(id) {
-        const el = document.getElementById(id);
-        const isHidden = el.classList.contains('hidden');
-        document.getElementById('statsModal').classList.add('hidden');
-        document.getElementById('shopModal').classList.add('hidden');
-        if (isHidden) {
-            el.classList.remove('hidden');
-            updateHud();
+        // Helper to bind drag-and-drop equip slots
+        const slotDefs = [
+            { elId: 'eqSlotWeapon', key: 'equippedWeapon', accept: 'equippedWeapon' },
+            { elId: 'eqSlotHelmet', key: 'equippedHelmet', accept: 'equippedHelmet' },
+            { elId: 'eqSlotArmor', key: 'equippedArmor', accept: 'equippedArmor' },
+            { elId: 'eqSlotBoots', key: 'equippedBoots', accept: 'equippedBoots' }
+        ];
+
+        slotDefs.forEach(def => {
+            const el = document.getElementById(def.elId);
+            if (!el) return;
+            const item = findItem(player[def.key]);
+            el.textContent = item ? `${item.icon} ${item.name}` : '- ว่าง -';
+            const box = el.parentElement;
+            if (box) {
+                box.draggable = !!item;
+                box.style.cursor = item ? 'grab' : 'default';
+                box.ondragstart = (e) => {
+                    if (!item) return;
+                    e.dataTransfer.setData('text/plain', JSON.stringify({ source: 'equip', slotKey: def.key, id: item.id }));
+                };
+                box.ondragover = (e) => {
+                    e.preventDefault();
+                    box.style.outline = '2px solid #facc15';
+                };
+                box.ondragleave = () => {
+                    box.style.outline = '';
+                };
+                box.ondrop = (e) => {
+                    e.preventDefault();
+                    box.style.outline = '';
+                    try {
+                        const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                        const droppedItem = findItem(data.id);
+                        if (!droppedItem || droppedItem.slotKey !== def.accept) {
+                            showToast('ไอเท็มนี้ใส่ช่องนี้ไม่ได้!', 'text-rose-400');
+                            return;
+                        }
+                        player[def.key] = droppedItem.id;
+                        recalcPlayerStats(true);
+                        AudioEngine.coin();
+                        showToast(`สวมใส่ ${droppedItem.name} แล้ว`, 'text-amber-300');
+                        updateHud();
+                        saveGame();
+                    } catch (err) {}
+                };
+            }
+        });
+
+        // Render 4x3 Draggable Inventory Grid
+        listEl.className = 'grid grid-cols-4 gap-2 p-1 bg-black/30 rounded-xl border border-white/10';
+        listEl.innerHTML = player.inventorySlots.map((id, idx) => {
+            const item = findItem(id);
+            const isEquipped = item && player[item.slotKey] === item.id;
+            return `
+                <div data-inv-idx="${idx}" class="inv-slot relative h-14 rounded-lg border ${isEquipped ? 'border-emerald-400 bg-emerald-950/40' : 'border-white/15 bg-slate-900/80'} flex flex-col items-center justify-center p-1 transition-colors" ${item ? 'draggable="true" style="cursor:grab"' : ''}>
+                    ${item ? `
+                        <div class="text-xl leading-none pointer-events-none">${item.icon}</div>
+                        <div class="text-[9px] text-zinc-200 truncate w-full text-center mt-0.5 pointer-events-none">${item.name}</div>
+                        ${isEquipped ? '<span class="absolute top-0.5 right-1 text-[8px] font-bold text-emerald-400 pointer-events-none">E</span>' : ''}
+                    ` : '<div class="text-[10px] text-zinc-600 pointer-events-none">ว่าง</div>'}
+                </div>
+            `;
+        }).join('');
+
+        // Bind drag-and-drop & double-click events on grid slots
+        listEl.querySelectorAll('.inv-slot').forEach(slotEl => {
+            const idx = parseInt(slotEl.dataset.invIdx, 10);
+            const id = player.inventorySlots[idx];
+
+            slotEl.addEventListener('dragstart', (e) => {
+                if (!id) return;
+                e.dataTransfer.setData('text/plain', JSON.stringify({ source: 'inv', idx, id }));
+            });
+            slotEl.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                slotEl.style.borderColor = '#facc15';
+            });
+            slotEl.addEventListener('dragleave', () => {
+                slotEl.style.borderColor = '';
+            });
+            slotEl.addEventListener('drop', (e) => {
+                e.preventDefault();
+                slotEl.style.borderColor = '';
+                try {
+                    const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                    if (data.source === 'inv') {
+                        // Swap two inventory slots
+                        const temp = player.inventorySlots[idx];
+                        player.inventorySlots[idx] = player.inventorySlots[data.idx];
+                        player.inventorySlots[data.idx] = temp;
+                        renderCharEquipment();
+                        saveGame();
+                    } else if (data.source === 'equip') {
+                        // Unequip weapon or armor slots by dragging into bag
+                        player[data.slotKey] = null;
+                        recalcPlayerStats(true);
+                        showToast(data.slotKey === 'equippedWeapon' ? 'ถอดอาวุธแล้ว (ใช้หมัดเปล่าต่อสู้)' : 'ถอดอุปกรณ์เก็บลงกระเป๋าแล้ว', 'text-sky-300');
+                        updateHud();
+                        saveGame();
+                    }
+                } catch (err) {}
+            });
+            slotEl.addEventListener('dblclick', () => {
+                const item = findItem(id);
+                if (!item) return;
+                player[item.slotKey] = item.id;
+                recalcPlayerStats(true);
+                AudioEngine.coin();
+                showToast(`สวมใส่ ${item.name} แล้ว`, 'text-amber-300');
+                updateHud();
+                saveGame();
+            });
+        });
+
+        // Render Sell Tab
+        const sellContainer = document.getElementById('tabSell');
+        if (sellContainer) {
+            const allItems = [...EQUIPMENT_CATALOG.weapons, ...EQUIPMENT_CATALOG.armor];
+            const sellable = player.ownedItems
+                .map(id => allItems.find(x => x.id === id))
+                .filter(item => {
+                    if (!item || item.cost <= 0) return false;
+                    const isEquipped =
+                        player.equippedWeapon === item.id ||
+                        player.equippedHelmet === item.id ||
+                        player.equippedArmor === item.id ||
+                        player.equippedBoots === item.id;
+                    return !isEquipped;
+                });
+
+            if (sellable.length === 0) {
+                sellContainer.innerHTML = '<div class="text-center text-zinc-400 text-xs py-6">ไม่มีไอเท็มที่ขายได้<br><span class="text-[10px] text-zinc-500">(ถอดไอเท็มออกก่อนนำมาขายนะครับ)</span></div>';
+            } else {
+                sellContainer.innerHTML = sellable.map(item => {
+                    const sellPrice = Math.max(10, Math.floor(item.cost * 0.5));
+                    return `
+                        <div class="flex items-center justify-between bg-white/5 p-2.5 rounded-xl">
+                            <div class="min-w-0 pr-2">
+                                <div class="font-bold text-xs text-rose-200">${item.icon} ${item.name}</div>
+                                <div class="text-[11px] text-zinc-400">ราคาขาย: +${sellPrice}🪙</div>
+                            </div>
+                            <button data-sell-id="${item.id}" data-sell-price="${sellPrice}" class="btn-shop-sell btn-fantasy px-3 py-1.5 rounded-lg text-xs font-bold text-rose-300 cursor-pointer">
+                                ขาย (${sellPrice}🪙)
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+
+                sellContainer.querySelectorAll('.btn-shop-sell').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.dataset.sellId;
+                        const price = parseInt(btn.dataset.sellPrice, 10);
+                        player.gold += price;
+                        player.ownedItems = player.ownedItems.filter(x => x !== id);
+                        if (Array.isArray(player.inventorySlots)) {
+                            player.inventorySlots = player.inventorySlots.map(x => x === id ? null : x);
+                        }
+                        AudioEngine.coin();
+                        showToast(`ขายไอเท็มได้รับ +${price}🪙!`, 'text-amber-300');
+                        updateHud();
+                        saveGame();
+                    });
+                });
+            }
         }
     }
 
@@ -2085,25 +2715,37 @@
 
     document.getElementById('btnToggleStats').addEventListener('click', () => toggleModal('statsModal'));
     document.getElementById('closeStats').addEventListener('click', () => document.getElementById('statsModal').classList.add('hidden'));
-    document.getElementById('btnToggleShop').addEventListener('click', () => toggleModal('shopModal'));
     document.getElementById('closeShop').addEventListener('click', () => document.getElementById('shopModal').classList.add('hidden'));
+    document.getElementById('closeGearShop').addEventListener('click', () => document.getElementById('gearShopModal').classList.add('hidden'));
     document.getElementById('btnUsePotion').addEventListener('click', usePotion);
 
-    document.getElementById('btnToggleAudio').addEventListener('click', (e) => {
-        AudioEngine.enabled = !AudioEngine.enabled;
-        e.target.textContent = AudioEngine.enabled ? '🔊' : '🔇';
-    });
-
+    // Upgrade Stat Buttons
     document.querySelectorAll('.btn-upgrade-stat').forEach(btn => {
         btn.addEventListener('click', () => {
-            if (player.statPoints <= 0) return;
-            const st = btn.dataset.stat;
-            player[st]++;
+            if (!player || player.statPoints <= 0) return;
+            const stat = btn.dataset.stat;
             player.statPoints--;
-            recalcPlayerStats(st === 'vit');
-            AudioEngine.coin();
+            player[stat]++;
+            recalcPlayerStats(true);
+            AudioEngine.levelUp();
             updateHud();
             saveGame();
+        });
+    });
+
+    // Gear Shop Tab Switching
+    document.querySelectorAll('.shop-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.dataset.tab;
+            document.querySelectorAll('.shop-tab-content').forEach(el => el.classList.add('hidden'));
+            const targetEl = document.getElementById(targetId);
+            if (targetEl) targetEl.classList.remove('hidden');
+            document.querySelectorAll('.shop-tab-btn').forEach(b => {
+                b.classList.remove('text-amber-200');
+                b.classList.add('text-zinc-300');
+            });
+            btn.classList.add('text-amber-200');
+            btn.classList.remove('text-zinc-300');
         });
     });
 
@@ -2140,8 +2782,8 @@
         }
     });
 
-    document.getElementById('btnSaveNow').addEventListener('click', () => {
-        if (saveGame()) showToast('บันทึกเกมเรียบร้อย!', 'text-emerald-400');
+    document.getElementById('btnSaveGameHud').addEventListener('click', () => {
+        if (saveGame()) showToast('💾 บันทึกเกมเรียบร้อย!', 'text-emerald-400');
     });
 
     document.getElementById('btnRespawn').addEventListener('click', () => {
@@ -2151,24 +2793,107 @@
         startFloor(floor);
     });
 
-    document.getElementById('btnResetGame').addEventListener('click', () => {
-        localStorage.removeItem(SAVE_KEY);
-        location.reload();
+    document.getElementById('btnRespawnLobby').addEventListener('click', () => {
+        player.hp = player.maxHp;
+        document.getElementById('gameOverModal').classList.add('hidden');
+        gameState = 'playing';
+        startLobby();
     });
 
     document.getElementById('btnNewGamePlus').addEventListener('click', () => {
         ngPlus++;
+        floor = 1;
         player.hp = player.maxHp;
         document.getElementById('victoryModal').classList.add('hidden');
         gameState = 'playing';
-        startFloor(1);
-        showToast(`🔥 เริ่มรอบ New Game+${ngPlus} แล้ว!`, 'text-amber-300');
+        startLobby();
+        saveGame();
+        showToast(`🔥 พิชิตหอคอยสำเร็จ! กลับสู่แคมป์เพื่อเตรียมตัวลุย New Game+${ngPlus}`, 'text-amber-300');
     });
 
     document.getElementById('btnVictoryReset').addEventListener('click', () => {
         localStorage.removeItem(SAVE_KEY);
         location.reload();
     });
+
+    // Helper: Update Dash Cooldown Bar
+    function updateHudDash() {
+        if (!player) return;
+        const maxCd = getDashCooldownMax();
+        const pct = Math.max(0, Math.min(100, (1 - player.dashCooldown / maxCd) * 100));
+        const dashBar = document.getElementById('hudDashBar');
+        if (dashBar) dashBar.style.width = `${pct}%`;
+    }
+
+    // Helper: Toggle Modal Windows
+    function toggleModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const isHidden = el.classList.contains('hidden');
+        document.getElementById('statsModal').classList.add('hidden');
+        document.getElementById('shopModal').classList.add('hidden');
+        document.getElementById('gearShopModal').classList.add('hidden');
+        if (isHidden) {
+            el.classList.remove('hidden');
+            updateHud();
+        }
+    }
+
+    // Canvas Resize
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Input Listeners
+    window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (gameState !== 'playing') return;
+        if (e.code === 'Space') {
+            e.preventDefault();
+            performDash();
+        } else if (e.code === 'KeyJ') {
+            performAttack();
+        } else if (e.code === 'KeyH' || e.code === 'KeyQ') {
+            usePotion();
+        } else if (e.code === 'KeyC') {
+            toggleModal('statsModal');
+        } else if (e.code === 'KeyE' || e.code === 'KeyB' || e.code === 'KeyV') {
+            if (wavePhase === 'lobby') {
+                if (lobbyCamp && Math.hypot(player.x - lobbyCamp.x, player.y - lobbyCamp.y) < lobbyCamp.radius + 55) {
+                    toggleModal('shopModal');
+                } else if (lobbyShop && Math.hypot(player.x - lobbyShop.x, player.y - lobbyShop.y) < lobbyShop.radius + 55) {
+                    toggleModal('gearShopModal');
+                }
+            }
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+    });
+    canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+    });
+    canvas.addEventListener('mousedown', (e) => {
+        if (e.button === 0) mouse.down = true;
+    });
+    window.addEventListener('mouseup', () => {
+        mouse.down = false;
+    });
+
+    // Main Game Loop
+    function gameLoop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+        update(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+    }
 
     // Boot
     checkSaveAvailable();
