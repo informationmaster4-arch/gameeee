@@ -1,0 +1,2181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ดันเจี้ยนแห่งเงา - Top-Down Action RPG</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            font-family: 'Kanit', sans-serif;
+            background-color: #09090b;
+            color: #f4f4f5;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+        }
+        .hud-panel {
+            background: rgba(15, 15, 20, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+        .btn-fantasy {
+            background: linear-gradient(180deg, #3b3126 0%, #1e1913 100%);
+            border: 1px solid #8a6d3b;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,215,0,0.2);
+            transition: all 0.15s ease;
+        }
+        .btn-fantasy:hover:not(:disabled) {
+            background: linear-gradient(180deg, #524333 0%, #2d251b 100%);
+            border-color: #d4af37;
+            transform: translateY(-1px);
+        }
+        .btn-fantasy:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .btn-fantasy:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .bar-bg {
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255,255,255,0.15);
+            overflow: hidden;
+        }
+        @keyframes pulse-gold {
+            0%, 100% { box-shadow: 0 0 8px rgba(250, 204, 21, 0.4); }
+            50% { box-shadow: 0 0 18px rgba(250, 204, 21, 0.9); }
+        }
+        .stat-alert {
+            animation: pulse-gold 1.5s infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden bg-zinc-950">
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+    <!-- Main Menu Overlay -->
+    <div id="mainMenu" class="absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="text-center max-w-md w-full hud-panel rounded-2xl p-8 border border-amber-600/40">
+            <div class="text-amber-500 text-sm tracking-widest uppercase mb-2 font-semibold">Action RPG Adventure</div>
+            <h1 class="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-600 mb-3 drop-shadow">
+                ดันเจี้ยนแห่งเงา
+            </h1>
+            <p class="text-zinc-400 text-sm mb-8">ตะลุยดันเจี้ยน พิชิตบอส อัปเลเวลและเสริมแกร่งนักรบของคุณ</p>
+            
+            <div class="flex flex-col gap-3">
+                <button id="btnStartGame" class="btn-fantasy w-full py-3.5 rounded-xl text-lg font-semibold text-amber-200 cursor-pointer">
+                    ⚔️ เริ่มการผจญภัย
+                </button>
+                <button id="btnContinueGame" class="btn-fantasy w-full py-3 rounded-xl text-base font-medium text-emerald-300 cursor-pointer hidden">
+                    📜 เล่นต่อจากเซฟล่าสุด
+                </button>
+            </div>
+
+            <div class="mt-8 text-xs text-zinc-400 grid grid-cols-2 gap-2 text-left bg-black/40 p-3 rounded-lg border border-white/5">
+                <div><span class="text-amber-400 font-semibold">WASD / ลูกศร:</span> เคลื่อนที่</div>
+                <div><span class="text-amber-400 font-semibold">คลิกซ้าย / J:</span> โจมตี</div>
+                <div><span class="text-amber-400 font-semibold">Spacebar:</span> พุ่งหลบ (อมตะ)</div>
+                <div><span class="text-amber-400 font-semibold">H / Q:</span> ดื่มยาฟื้นพลัง</div>
+                <div><span class="text-amber-400 font-semibold">C:</span> หน้าต่างสเตตัส</div>
+                <div><span class="text-amber-400 font-semibold">B / V:</span> แคมป์ / ร้านค้า</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HUD Layer (Visible during gameplay) -->
+    <div id="hudLayer" class="absolute inset-0 pointer-events-none hidden z-20 flex flex-col justify-between p-3 sm:p-4">
+        
+        <!-- Top Row: Player Info & Floor Info -->
+        <div class="flex justify-between items-start gap-2">
+            <!-- Player Stats Box -->
+            <div class="hud-panel rounded-xl p-2.5 sm:p-3 w-56 sm:w-64 pointer-events-auto">
+                <div class="flex justify-between items-center mb-1.5">
+                    <div class="flex items-center gap-2">
+                        <span id="hudLv" class="bg-amber-600 text-black font-bold text-xs px-2 py-0.5 rounded-md">Lv.1</span>
+                        <span class="text-sm font-semibold text-zinc-100">นักรบเงา</span>
+                    </div>
+                    <div class="text-amber-400 text-xs font-semibold flex items-center gap-1">
+                        <span>🪙</span><span id="hudGold">0</span>
+                    </div>
+                </div>
+                
+                <!-- HP Bar -->
+                <div class="mb-1.5">
+                    <div class="flex justify-between text-[11px] mb-0.5">
+                        <span class="text-rose-300 font-medium">HP</span>
+                        <span id="hudHpText" class="text-zinc-200">100 / 100</span>
+                    </div>
+                    <div class="bar-bg h-2.5 rounded-full w-full">
+                        <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-700 to-rose-400 transition-all duration-150" style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <!-- EXP Bar -->
+                <div>
+                    <div class="flex justify-between text-[10px] mb-0.5">
+                        <span class="text-sky-300">EXP</span>
+                        <span id="hudExpText" class="text-zinc-300">0 / 100</span>
+                    </div>
+                    <div class="bar-bg h-1.5 rounded-full w-full">
+                        <div id="hudExpBar" class="h-full bg-gradient-to-r from-sky-600 to-cyan-300 transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Dash Cooldown Indicator -->
+                <div class="mt-2 flex items-center justify-between text-[10px]">
+                    <span class="text-zinc-400">พุ่งหลบ (Space)</span>
+                    <div class="bar-bg h-1.5 w-24 rounded-full">
+                        <div id="hudDashBar" class="h-full bg-emerald-400 transition-all duration-75" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Top: Floor & Controls -->
+            <div class="flex flex-col items-end gap-2 pointer-events-auto">
+                <div class="hud-panel rounded-xl px-3.5 py-2 text-right">
+                    <div class="text-xs text-zinc-400" id="hudZoneLabel">ดันเจี้ยน</div>
+                    <div class="text-lg font-bold text-amber-400 leading-tight" id="hudFloor">ชั้นที่ 1</div>
+                    <div class="text-[11px] text-zinc-300" id="hudEnemiesLeft">ศัตรูเหลือ: 5</div>
+                </div>
+
+                <div class="flex gap-1.5">
+                    <button id="btnToggleStats" class="btn-fantasy px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 flex items-center gap-1 cursor-pointer">
+                        <span>📊</span> สเตตัส <span id="statPointBadge" class="hidden bg-amber-400 text-black text-[10px] px-1.5 rounded-full font-bold">0</span>
+                    </button>
+                    <button id="btnToggleShop" class="btn-fantasy px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-200 flex items-center gap-1 cursor-pointer">
+                        <span>⛺</span> แคมป์
+                    </button>
+                    <button id="btnToggleAudio" class="btn-fantasy px-2.5 py-1.5 rounded-lg text-xs cursor-pointer" title="เปิด/ปิดเสียง">
+                        🔊
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Boss HP Bar (Top Center - Non-intrusive, Compact) -->
+        <div id="bossHud" class="hidden fixed top-[14px] left-1/2 -translate-x-1/2 z-30 pointer-events-none" style="width: min(460px, 85vw);">
+            <div class="bg-zinc-950/75 backdrop-blur-sm border border-rose-500/40 rounded-xl px-3.5 py-2 shadow-lg">
+                <div class="flex justify-between items-center mb-1 gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="bossFloorBadge" class="bg-rose-600/90 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0">ชั้น 1</span>
+                        <span id="bossName" class="text-xs sm:text-sm font-bold text-rose-300 tracking-wide truncate">💀 บอสดันเจี้ยน</span>
+                    </div>
+                    <span id="bossHpText" class="text-[11px] text-zinc-200 font-semibold shrink-0">500 / 500</span>
+                </div>
+                <div class="bar-bg h-3 rounded-full w-full" style="height: 12px;">
+                    <div id="bossHpBar" class="h-full bg-gradient-to-r from-purple-700 via-rose-600 to-amber-500 transition-all duration-100" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Action Bar: Potion & Quick Info -->
+        <div class="flex justify-between items-end">
+            <div class="hud-panel rounded-xl p-2 flex items-center gap-2 pointer-events-auto">
+                <button id="btnUsePotion" class="btn-fantasy px-3 py-2 rounded-lg text-xs font-semibold text-rose-200 flex items-center gap-1.5 cursor-pointer">
+                    <span>🧪</span> ยา HP (H) <span id="hudPotions" class="bg-rose-900/80 text-rose-200 px-1.5 py-0.5 rounded text-[11px]">3</span>
+                </button>
+            </div>
+
+            <!-- Toast Notification Area -->
+            <div id="toastArea" class="flex flex-col items-end gap-1.5 pointer-events-none"></div>
+        </div>
+    </div>
+
+    <!-- Stats Panel Modal -->
+    <div id="statsModal" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div class="hud-panel rounded-2xl p-5 w-full max-w-sm border border-amber-500/40">
+            <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-4">
+                <h2 class="text-xl font-bold text-amber-400">📊 ค่าสถานะตัวละคร</h2>
+                <button id="closeStats" class="text-zinc-400 hover:text-white text-xl cursor-pointer">&times;</button>
+            </div>
+
+            <div class="text-center mb-4 bg-black/40 p-2.5 rounded-xl border border-amber-500/20">
+                <span class="text-sm text-zinc-300">แต้มอัปเกรดคงเหลือ: </span>
+                <span id="modalStatPoints" class="text-xl font-bold text-amber-400">0</span>
+            </div>
+
+            <div class="space-y-3 mb-5">
+                <!-- STR -->
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
+                    <div>
+                        <div class="font-bold text-rose-300">STR (พละกำลัง) <span id="valStr" class="text-white ml-1">1</span></div>
+                        <div class="text-[11px] text-zinc-400">เพิ่มพลังโจมตี +3 และแรงกระแทก</div>
+                    </div>
+                    <button data-stat="str" class="btn-upgrade-stat btn-fantasy w-9 h-9 rounded-lg text-lg font-bold text-amber-300 cursor-pointer">+</button>
+                </div>
+                <!-- AGI -->
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
+                    <div>
+                        <div class="font-bold text-emerald-300">AGI (ความว่องไว) <span id="valAgi" class="text-white ml-1">1</span></div>
+                        <div class="text-[11px] text-zinc-400">เพิ่มความเร็วเดิน & ลดคูลดาวน์พุ่งหลบ</div>
+                    </div>
+                    <button data-stat="agi" class="btn-upgrade-stat btn-fantasy w-9 h-9 rounded-lg text-lg font-bold text-amber-300 cursor-pointer">+</button>
+                </div>
+                <!-- VIT -->
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
+                    <div>
+                        <div class="font-bold text-sky-300">VIT (ความอึด) <span id="valVit" class="text-white ml-1">1</span></div>
+                        <div class="text-[11px] text-zinc-400">เพิ่ม Max HP +20 และฟื้นฟูเลือดเล็กน้อย</div>
+                    </div>
+                    <button data-stat="vit" class="btn-upgrade-stat btn-fantasy w-9 h-9 rounded-lg text-lg font-bold text-amber-300 cursor-pointer">+</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs text-zinc-300 bg-black/40 p-3 rounded-xl">
+                <div>พลังโจมตี: <span id="statAtk" class="text-white font-semibold">15</span></div>
+                <div>พลังป้องกัน: <span id="statDef" class="text-white font-semibold">0</span></div>
+                <div>Max HP: <span id="statMaxHp" class="text-white font-semibold">100</span></div>
+                <div>ความเร็วเดิน: <span id="statSpd" class="text-white font-semibold">210</span></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Camp / Shop Modal -->
+    <div id="shopModal" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div class="hud-panel rounded-2xl p-5 w-full max-w-md border border-emerald-500/40">
+            <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-4">
+                <h2 class="text-xl font-bold text-emerald-400">⛺ แคมป์พักแรม & ร้านค้า</h2>
+                <button id="closeShop" class="text-zinc-400 hover:text-white text-xl cursor-pointer">&times;</button>
+            </div>
+
+            <div class="flex justify-between items-center bg-black/40 p-3 rounded-xl mb-4 border border-amber-500/20">
+                <span class="text-sm text-zinc-300">เหรียญทองของคุณ:</span>
+                <span class="text-lg font-bold text-amber-400">🪙 <span id="shopGold">0</span></span>
+            </div>
+
+            <div class="space-y-3">
+                <!-- Potion -->
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
+                    <div>
+                        <div class="font-bold text-rose-300">🧪 ยาฟื้นพลัง HP</div>
+                        <div class="text-[11px] text-zinc-400">ฟื้นฟูพลังชีวิต 55% ทันที</div>
+                    </div>
+                    <button id="buyPotion" class="btn-fantasy px-4 py-2 rounded-lg text-xs font-bold text-amber-300 cursor-pointer">
+                        ซื้อ (25🪙)
+                    </button>
+                </div>
+
+                <!-- Weapon Upgrade -->
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
+                    <div>
+                        <div class="font-bold text-amber-300">⚔️ ตีบวกอาวุธ <span id="shopWepLv" class="text-white text-xs">(Lv.0)</span></div>
+                        <div class="text-[11px] text-zinc-400">เพิ่มพลังโจมตีถาวร +6</div>
+                    </div>
+                    <button id="buyWeapon" class="btn-fantasy px-4 py-2 rounded-lg text-xs font-bold text-amber-300 cursor-pointer">
+                        อัปเกรด (50🪙)
+                    </button>
+                </div>
+
+                <!-- Armor Upgrade -->
+                <div class="flex items-center justify-between bg-white/5 p-3 rounded-xl">
+                    <div>
+                        <div class="font-bold text-sky-300">🛡️ ตีบวกเกราะ <span id="shopArmLv" class="text-white text-xs">(Lv.0)</span></div>
+                        <div class="text-[11px] text-zinc-400">ลดความเสียหายที่ได้รับ +2 และ HP +15</div>
+                    </div>
+                    <button id="buyArmor" class="btn-fantasy px-4 py-2 rounded-lg text-xs font-bold text-amber-300 cursor-pointer">
+                        อัปเกรด (50🪙)
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-white/10 flex justify-between items-center text-xs text-zinc-400">
+                <span>บันทึกความคืบหน้าอัตโนมัติ</span>
+                <button id="btnSaveNow" class="text-emerald-400 hover:underline cursor-pointer">บันทึกทันที</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="hud-panel rounded-2xl p-8 max-w-sm w-full text-center border border-rose-600/50">
+            <h2 class="text-3xl font-bold text-rose-500 mb-2">คุณพ่ายแพ้...</h2>
+            <p class="text-zinc-400 text-sm mb-6">นักรบเงาได้ล้มลงในชั้นที่ <span id="goFloor" class="text-white font-bold">1</span> (Lv.<span id="goLv" class="text-white font-bold">1</span>)</p>
+            <div class="flex flex-col gap-3">
+                <button id="btnRespawn" class="btn-fantasy py-3 rounded-xl font-bold text-amber-300 cursor-pointer">
+                    🔄 เกิดใหม่ที่ต้นชั้นนี้ (รักษาของ & เลเวล)
+                </button>
+                <button id="btnResetGame" class="py-2.5 rounded-xl text-xs text-zinc-400 hover:text-white border border-white/10 cursor-pointer">
+                    เริ่มใหม่ทั้งหมด
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Modal (After defeating Floor 5 Boss) -->
+    <div id="victoryModal" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="hud-panel rounded-2xl p-8 max-w-md w-full text-center border border-amber-500/60">
+            <div class="text-5xl mb-3">🏆</div>
+            <h2 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-200 to-amber-500 mb-2">พิชิตดันเจี้ยนสำเร็จ!</h2>
+            <p class="text-zinc-300 text-sm mb-6">
+                คุณได้โค่นล้ม <span class="text-rose-400 font-bold">จอมมารอัศวินทมิฬ</span> และปลดปล่อยดันเจี้ยนแห่งเงาแล้ว!<br>
+                เลเวลปัจจุบัน: <span id="vicLv" class="text-amber-400 font-bold">1</span> | รอบที่: <span id="vicNg" class="text-emerald-400 font-bold">1</span>
+            </p>
+            <div class="flex flex-col gap-3">
+                <button id="btnNewGamePlus" class="btn-fantasy py-3.5 rounded-xl font-bold text-amber-200 cursor-pointer">
+                    ⚔️ เล่นต่อรอบใหม่ (New Game+ ความยากเพิ่ม)
+                </button>
+                <button id="btnVictoryReset" class="py-2.5 rounded-xl text-xs text-zinc-400 hover:text-white border border-white/10 cursor-pointer">
+                    กลับหน้าหลัก / เริ่มใหม่
+                </button>
+            </div>
+        </div>
+    </div>
+
+<script>
+(() => {
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Web Audio API Sound Engine
+    const AudioEngine = {
+        ctx: null,
+        enabled: true,
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        },
+        playTone(type, freqStart, freqEnd, duration, vol = 0.12) {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freqStart, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), this.ctx.currentTime + duration);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            } catch (e) {}
+        },
+        swing() { this.playTone('triangle', 320, 90, 0.11, 0.12); },
+        hit() { this.playTone('square', 180, 60, 0.08, 0.1); },
+        hurt() { this.playTone('sawtooth', 140, 50, 0.18, 0.14); },
+        dash() { this.playTone('sine', 450, 120, 0.15, 0.1); },
+        coin() {
+            this.playTone('sine', 880, 1320, 0.1, 0.08);
+            setTimeout(() => this.playTone('sine', 1320, 1760, 0.12, 0.08), 50);
+        },
+        levelUp() {
+            [523, 659, 783, 1046].forEach((f, i) => {
+                setTimeout(() => this.playTone('triangle', f, f, 0.22, 0.12), i * 80);
+            });
+        },
+        potion() { this.playTone('sine', 300, 700, 0.25, 0.12); },
+        bossRoar() { this.playTone('sawtooth', 110, 40, 0.55, 0.18); },
+        portal() { this.playTone('sine', 240, 880, 0.4, 0.12); }
+    };
+
+    // World / Arena Constants
+    const WORLD_W = 1400;
+    const WORLD_H = 1000;
+    const SAVE_KEY = 'shadow_dungeon_rpg_save_v1';
+
+    // Game State
+    let gameState = 'menu'; // menu, playing, gameover, paused
+    let lastTime = 0;
+    let hitstopTimer = 0;
+    let screenShake = 0;
+    let floor = 1;
+    let ngPlus = 0;
+    let wavePhase = 'monsters'; // lobby, monsters, boss, cleared
+
+    // Input State
+    const keys = {};
+    const mouse = { x: 0, y: 0, worldX: WORLD_W / 2, worldY: WORLD_H / 2, down: false };
+
+    // Camera
+    const camera = { x: WORLD_W / 2, y: WORLD_H / 2 };
+
+    // Entities
+    let player;
+    let enemies = [];
+    let projectiles = [];
+    let particles = [];
+    let floatingTexts = [];
+    let slashEffects = [];
+    let aoeTelegraphs = [];
+    let shockwaves = [];
+    let poisonPools = [];
+    let portal = null;
+    let torches = [];
+
+    function createDefaultPlayer() {
+        return {
+            x: WORLD_W / 2,
+            y: WORLD_H / 2,
+            radius: 16,
+            angle: 0,
+            hp: 100,
+            maxHp: 100,
+            lv: 1,
+            exp: 0,
+            expToNext: 100,
+            gold: 0,
+            potions: 3,
+            statPoints: 0,
+            str: 1,
+            agi: 1,
+            vit: 1,
+            weaponLv: 0,
+            armorLv: 0,
+            dashTimer: 0,
+            dashCooldown: 0,
+            dashDirX: 0,
+            dashDirY: 0,
+            attackCooldown: 0,
+            invulnTimer: 0,
+            hitFlash: 0,
+            slowTimer: 0,
+            walkCycle: 0,
+            // Animation & Combo state
+            comboStep: 0,
+            comboResetTimer: 0,
+            swingTimer: 0,
+            swingDuration: 0.2,
+            swingStartAngle: 0,
+            swingEndAngle: 0,
+            swingAngleOffset: 0,
+            swingType: 'slash',
+            lungeVx: 0,
+            lungeVy: 0,
+            scaleX: 1,
+            scaleY: 1
+        };
+    }
+
+    function recalcPlayerStats(healDiff = false) {
+        const oldMax = player.maxHp;
+        player.maxHp = 80 + (player.lv - 1) * 15 + player.vit * 20 + player.armorLv * 15;
+        if (healDiff && player.maxHp > oldMax) {
+            player.hp += (player.maxHp - oldMax);
+        }
+        if (player.hp > player.maxHp) player.hp = player.maxHp;
+    }
+
+    function getPlayerAtk() {
+        return 12 + (player.lv - 1) * 3 + player.str * 3 + player.weaponLv * 6;
+    }
+    function getPlayerDef() {
+        return Math.floor(player.vit * 0.5) + player.armorLv * 2;
+    }
+    function getPlayerSpeed() {
+        const base = Math.min(380, 195 + player.agi * 8);
+        return (player.slowTimer > 0) ? base * 0.48 : base;
+    }
+    function getDashCooldownMax() {
+        return Math.max(0.45, 1.3 - player.agi * 0.04);
+    }
+
+    // Toast notifications
+    function showToast(msg, colorClass = 'text-amber-300') {
+        const area = document.getElementById('toastArea');
+        const el = document.createElement('div');
+        el.className = `hud-panel px-3 py-1.5 rounded-lg text-xs font-semibold ${colorClass} transition-all duration-300`;
+        el.textContent = msg;
+        area.appendChild(el);
+        setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateX(20px)';
+            setTimeout(() => el.remove(), 300);
+        }, 2500);
+    }
+
+    // Save / Load
+    function saveGame() {
+        try {
+            const data = { player, floor, ngPlus };
+            localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function loadGame() {
+        try {
+            const raw = localStorage.getItem(SAVE_KEY);
+            if (!raw) return false;
+            const data = JSON.parse(raw);
+            if (data && data.player) {
+                player = Object.assign(createDefaultPlayer(), data.player);
+                floor = data.floor || 1;
+                ngPlus = data.ngPlus || 0;
+                recalcPlayerStats(false);
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function checkSaveAvailable() {
+        const btn = document.getElementById('btnContinueGame');
+        if (localStorage.getItem(SAVE_KEY)) {
+            btn.classList.remove('hidden');
+        } else {
+            btn.classList.add('hidden');
+        }
+    }
+
+    // Floating Damage Numbers
+    function spawnText(x, y, text, color = '#fff', size = 16, vy = -45) {
+        floatingTexts.push({ x, y, text, color, size, vy, life: 0.85, maxLife: 0.85 });
+    }
+
+    // Particle Burst Helper
+    function spawnParticles(x, y, color = '#fff', count = 10, speed = 140) {
+        for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = (0.3 + Math.random() * 0.7) * speed;
+            particles.push({
+                x, y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                size: 2.5 + Math.random() * 3.5,
+                color,
+                life: 0.25 + Math.random() * 0.35,
+                maxLife: 0.6
+            });
+        }
+    }
+
+    // Dungeon Wall Torches
+    function generateTorches() {
+        torches = [];
+        const pad = 42;
+        for (let x = 220; x < WORLD_W - 150; x += 260) {
+            torches.push({ x, y: pad });
+            torches.push({ x, y: WORLD_H - pad });
+        }
+        for (let y = 200; y < WORLD_H - 150; y += 260) {
+            torches.push({ x: pad, y });
+            torches.push({ x: WORLD_W - pad, y });
+        }
+    }
+
+    function startLobby() {
+        wavePhase = 'lobby';
+        enemies = [];
+        projectiles = [];
+        aoeTelegraphs = [];
+        poisonPools = [];
+        shockwaves = [];
+
+        player.x = WORLD_W / 2;
+        player.y = WORLD_H / 2 + 120;
+        camera.x = player.x;
+        camera.y = player.y;
+        player.hp = player.maxHp;
+
+        generateTorches();
+
+        // Entrance portal leading into the dungeon
+        portal = {
+            x: WORLD_W / 2,
+            y: WORLD_H / 2 - 140,
+            radius: 44,
+            pulse: 0,
+            targetFloor: floor,
+            label: `ทางเข้าดันเจี้ยน (ชั้นที่ ${floor})`
+        };
+
+        showToast('⛺ ยินดีต้อนรับสู่แคมป์หน้าดันเจี้ยน เดินเข้าประตูวาร์ปเพื่อเริ่มลุย!', 'text-emerald-300');
+        updateHud();
+    }
+
+    function startFloor(newFloor) {
+        floor = newFloor;
+        enemies = [];
+        projectiles = [];
+        aoeTelegraphs = [];
+        poisonPools = [];
+        portal = null;
+        wavePhase = 'monsters';
+
+        player.x = WORLD_W / 2;
+        player.y = WORLD_H / 2;
+        camera.x = player.x;
+        camera.y = player.y;
+
+        generateTorches();
+
+        // Spawn monsters scaled to floor
+        const count = Math.min(14, 4 + floor * 2);
+        for (let i = 0; i < count; i++) {
+            let ex, ey;
+            do {
+                ex = 120 + Math.random() * (WORLD_W - 240);
+                ey = 120 + Math.random() * (WORLD_H - 240);
+            } while (Math.hypot(ex - player.x, ey - player.y) < 260);
+
+            const roll = Math.random();
+            let type = 'slime';
+            if (floor >= 3 && roll > 0.72) type = 'dark_knight';
+            else if (floor >= 2 && roll > 0.48) type = 'skeleton';
+            else if (roll > 0.32) type = 'goblin';
+
+            spawnMonster(type, ex, ey);
+        }
+
+        updateHud();
+    }
+
+    function spawnMonster(type, x, y, isSummon = false) {
+        const ngScale = 1 + ngPlus * 0.65;
+        const scale = (1 + (floor - 1) * 0.28) * ngScale;
+        let m = {
+            type, x, y, vx: 0, vy: 0,
+            radius: 15, hp: 40, maxHp: 40,
+            atk: 8, speed: 75, exp: isSummon ? 8 : 25, gold: isSummon ? 3 : 10,
+            color: '#4ade80', hitFlash: 0, attackCd: 0.8 + Math.random() * 0.8,
+            isBoss: false, isSummon, stateTimer: 1 + Math.random(),
+            angle: 0,
+            attackState: 'idle', // idle, windup, strike, recover
+            attackTimer: 0,
+            windupDuration: 0.45,
+            attackAngle: 0,
+            strikeHitDone: false,
+            scaleX: 1, scaleY: 1
+        };
+
+        if (type === 'slime') {
+            m.hp = Math.round((isSummon ? 20 : 35) * scale);
+            m.atk = Math.round((isSummon ? 5 : 7) * scale);
+            m.speed = isSummon ? 88 : 68;
+            m.exp = isSummon ? 6 : Math.round(22 * scale);
+            m.gold = isSummon ? 2 : Math.round(8 * scale);
+            m.color = isSummon ? '#6ee7b7' : '#34d399';
+            m.radius = isSummon ? 10 : 15;
+            m.windupDuration = 0.5;
+        } else if (type === 'goblin') {
+            m.hp = Math.round(52 * scale); m.atk = Math.round(11 * scale);
+            m.speed = 110; m.exp = Math.round(35 * scale); m.gold = Math.round(14 * scale);
+            m.color = '#a3e635'; m.radius = 14;
+            m.windupDuration = 0.38;
+        } else if (type === 'skeleton') {
+            m.hp = Math.round(68 * scale); m.atk = Math.round(13 * scale);
+            m.speed = 88; m.exp = Math.round(48 * scale); m.gold = Math.round(19 * scale);
+            m.color = '#e4e4e7'; m.radius = 16;
+            m.windupDuration = 0.48;
+        } else if (type === 'dark_knight') {
+            m.hp = Math.round(115 * scale); m.atk = Math.round(18 * scale);
+            m.speed = 92; m.exp = Math.round(72 * scale); m.gold = Math.round(30 * scale);
+            m.color = '#a78bfa'; m.radius = 20;
+            m.windupDuration = 0.58;
+        }
+        m.maxHp = m.hp;
+        enemies.push(m);
+    }
+
+    function spawnBoss() {
+        wavePhase = 'boss';
+        const ngScale = 1 + ngPlus * 0.75;
+        const scale = (1 + (floor - 1) * 0.35) * ngScale;
+        const bossConfigs = {
+            1: { key: 'king_slime', name: 'ราชาสไลม์ยักษ์', color: '#22c55e', radius: 42, hp: 380, atk: 18, speed: 72, exp: 160, gold: 80 },
+            2: { key: 'skeleton_warlord', name: 'ขุนพลโครงกระดูก', color: '#e4e4e7', radius: 28, hp: 480, atk: 24, speed: 92, exp: 230, gold: 120 },
+            3: { key: 'venom_spider', name: 'แมงมุมพิษเงามืด', color: '#581c87', radius: 34, hp: 580, atk: 26, speed: 108, exp: 310, gold: 160 },
+            4: { key: 'magma_golem', name: 'โกเลมหินลาวา', color: '#57534e', radius: 44, hp: 740, atk: 32, speed: 68, exp: 420, gold: 220 },
+            5: { key: 'dark_lord', name: 'จอมมารอัศวินทมิฬ', color: '#18181b', radius: 32, hp: 920, atk: 36, speed: 104, exp: 600, gold: 350 }
+        };
+        const cfg = bossConfigs[((floor - 1) % 5) + 1];
+        const ngTag = ngPlus > 0 ? ` (NG+${ngPlus})` : '';
+
+        const bx = WORLD_W / 2;
+        const by = 220;
+
+        enemies.push({
+            type: 'boss',
+            bossKey: cfg.key,
+            name: cfg.name + ngTag,
+            x: bx, y: by, vx: 0, vy: 0,
+            radius: cfg.radius,
+            hp: Math.round(cfg.hp * scale),
+            maxHp: Math.round(cfg.hp * scale),
+            atk: Math.round(cfg.atk * scale),
+            speed: cfg.speed,
+            exp: Math.round(cfg.exp * scale),
+            gold: Math.round(cfg.gold * scale),
+            color: cfg.color,
+            hitFlash: 0,
+            isBoss: true,
+            patternTimer: 1.8,
+            // Shared / specific boss timers & states
+            charging: false,
+            chargeTimer: 0,
+            chargeVx: 0,
+            chargeVy: 0,
+            jumping: false,
+            jumpPhase: 'none', // up, hover, down
+            jumpTimer: 0,
+            jumpTargetX: bx,
+            jumpTargetY: by,
+            aimLaserTimer: 0,
+            aimAngle: 0,
+            poolTimer: 0,
+            animTime: Math.random() * 10,
+            angle: Math.PI / 2,
+            attackState: 'idle', // idle, windup_cleave, aim_bow, windup_jump, windup_charge, windup_dark_wave
+            attackTimer: 0,
+            attackAngle: 0,
+            scaleX: 1, scaleY: 1
+        });
+
+        AudioEngine.bossRoar();
+        screenShake = 12;
+        showToast(`⚠️ บอสปรากฏตัว: ${cfg.name}${ngTag}!`, 'text-rose-400');
+        updateHud();
+    }
+
+    // Player Actions (3-Hit Combo with Slash Arc, Lunge & Squash/Stretch)
+    function performAttack() {
+        if (player.attackCooldown > 0 || gameState !== 'playing') return;
+        const speedFactor = Math.max(0.55, 1 - player.agi * 0.025);
+        AudioEngine.swing();
+
+        const aimAngle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+        player.angle = aimAngle;
+
+        // Cycle 3-hit combo
+        const step = player.comboStep;
+        player.comboStep = (player.comboStep + 1) % 3;
+        player.comboResetTimer = 0.85;
+
+        let range = 78;
+        let arc = Math.PI * 0.82;
+        let dmgMult = 1.0;
+        let colors = ['#ffffff', '#38bdf8', 'rgba(56, 189, 248, 0)'];
+        let swingDur = 0.18 * speedFactor;
+        let startOff = -1.25;
+        let endOff = 1.25;
+        let lungeSpeed = 190;
+        let swingType = 'slash';
+
+        if (step === 0) {
+            // Combo 1: Right to Left (Cyan-White)
+            startOff = 1.3; endOff = -1.25;
+            player.attackCooldown = 0.24 * speedFactor;
+            player.scaleX = 1.22; player.scaleY = 0.82;
+        } else if (step === 1) {
+            // Combo 2: Left to Right (Sky-Gold)
+            startOff = -1.3; endOff = 1.25;
+            dmgMult = 1.15;
+            colors = ['#fef9c3', '#60a5fa', 'rgba(96, 165, 250, 0)'];
+            player.attackCooldown = 0.26 * speedFactor;
+            player.scaleX = 1.25; player.scaleY = 0.8;
+        } else {
+            // Combo 3: Heavy Wide Cleave (Gold-Amber)
+            range = 102;
+            arc = Math.PI * 1.32;
+            dmgMult = 1.5;
+            lungeSpeed = 300;
+            swingDur = 0.24 * speedFactor;
+            startOff = -1.85; endOff = 1.85;
+            colors = ['#ffffff', '#facc15', 'rgba(245, 158, 11, 0)'];
+            player.attackCooldown = 0.36 * speedFactor;
+            player.scaleX = 1.35; player.scaleY = 0.72;
+            swingType = 'heavy';
+            screenShake = Math.max(screenShake, 3);
+        }
+
+        player.swingTimer = swingDur;
+        player.swingDuration = swingDur;
+        player.swingStartAngle = startOff;
+        player.swingEndAngle = endOff;
+        player.swingType = swingType;
+
+        // Attack Lunge forward
+        player.lungeVx = Math.cos(aimAngle) * lungeSpeed;
+        player.lungeVy = Math.sin(aimAngle) * lungeSpeed;
+
+        slashEffects.push({
+            x: player.x, y: player.y,
+            angle: aimAngle,
+            radius: range,
+            arc: arc,
+            life: swingDur + 0.08,
+            maxLife: swingDur + 0.08,
+            startOff: startOff,
+            endOff: endOff,
+            colors: colors,
+            isEnemy: false,
+            isHeavy: step === 2,
+            type: 'arc'
+        });
+
+        let hitAny = false;
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const e = enemies[i];
+            const dist = Math.hypot(e.x - player.x, e.y - player.y);
+            if (dist <= range + e.radius) {
+                const angToEnemy = Math.atan2(e.y - player.y, e.x - player.x);
+                let diff = angToEnemy - aimAngle;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+
+                if (Math.abs(diff) <= arc / 2 + 0.35 || dist < e.radius + 22) {
+                    const isCrit = Math.random() < (0.1 + player.agi * 0.01 + (step === 2 ? 0.15 : 0));
+                    const dmg = Math.round(getPlayerAtk() * dmgMult * (0.9 + Math.random() * 0.2) * (isCrit ? 1.65 : 1));
+                    damageEnemy(e, dmg, aimAngle, isCrit, step === 2);
+                    hitAny = true;
+                }
+            }
+        }
+
+        if (hitAny) {
+            AudioEngine.hit();
+            hitstopTimer = step === 2 ? 0.048 : 0.028;
+            screenShake = Math.max(screenShake, step === 2 ? 7 : 4);
+        }
+    }
+
+    function damageEnemy(e, dmg, hitAngle, isCrit = false, isHeavy = false) {
+        e.hp -= dmg;
+        e.hitFlash = 0.14;
+        e.scaleX = 0.78; e.scaleY = 1.25;
+        const kb = (e.isBoss ? 90 : 280 + player.str * 12) * (isHeavy ? 1.45 : 1);
+        e.vx += Math.cos(hitAngle) * kb;
+        e.vy += Math.sin(hitAngle) * kb;
+
+        spawnText(
+            e.x + (Math.random() - 0.5) * 18,
+            e.y - e.radius - 6,
+            isCrit ? `CRIT ${dmg}!` : `${dmg}`,
+            isCrit ? '#facc15' : (isHeavy ? '#fde047' : '#ffffff'),
+            isCrit ? 22 : (isHeavy ? 18 : 15)
+        );
+        // Directional hit sparks along the slash angle
+        const sparkCount = isCrit ? 14 : (isHeavy ? 11 : 7);
+        for (let i = 0; i < sparkCount; i++) {
+            const spread = hitAngle + (Math.random() - 0.5) * 1.1;
+            const spd = (0.4 + Math.random() * 0.8) * (isHeavy ? 210 : 155);
+            particles.push({
+                x: e.x, y: e.y,
+                vx: Math.cos(spread) * spd,
+                vy: Math.sin(spread) * spd,
+                size: 2 + Math.random() * 3.5,
+                color: isCrit ? '#facc15' : (i % 2 === 0 ? '#ffffff' : e.color),
+                life: 0.22 + Math.random() * 0.25,
+                maxLife: 0.47
+            });
+        }
+
+        if (e.hp <= 0) {
+            killEnemy(e);
+        }
+    }
+
+    function killEnemy(e) {
+        const idx = enemies.indexOf(e);
+        if (idx !== -1) enemies.splice(idx, 1);
+
+        spawnParticles(e.x, e.y, e.color, e.isBoss ? 36 : 14, e.isBoss ? 220 : 130);
+        player.gold += e.gold;
+        grantExp(e.exp);
+        AudioEngine.coin();
+        spawnText(e.x, e.y, `+${e.gold}🪙 +${e.exp}EXP`, '#fbbf24', 13, -30);
+
+        if (e.isBoss) {
+            wavePhase = 'cleared';
+            screenShake = 14;
+            AudioEngine.levelUp();
+            if (floor >= 5) {
+                // Victory!
+                document.getElementById('vicLv').textContent = player.lv;
+                document.getElementById('vicNg').textContent = ngPlus + 1;
+                document.getElementById('victoryModal').classList.remove('hidden');
+                showToast('🏆 พิชิตดันเจี้ยนครบทั้ง 5 ชั้นแล้ว!', 'text-amber-300');
+            } else {
+                portal = {
+                    x: WORLD_W / 2,
+                    y: WORLD_H / 2,
+                    radius: 40,
+                    pulse: 0,
+                    targetFloor: floor + 1,
+                    label: `ประตูวาร์ปไปชั้นที่ ${floor + 1}`
+                };
+                showToast(`🎉 ปราบบอสสำเร็จ! เดินเข้าประตูวาร์ปเพื่อไปชั้นที่ ${floor + 1}`, 'text-emerald-400');
+            }
+            saveGame();
+        } else if (wavePhase === 'monsters' && enemies.length === 0) {
+            setTimeout(() => {
+                if (gameState === 'playing' && wavePhase === 'monsters' && enemies.length === 0) {
+                    spawnBoss();
+                }
+            }, 900);
+        }
+        updateHud();
+    }
+
+    function grantExp(amount) {
+        player.exp += amount;
+        while (player.exp >= player.expToNext) {
+            player.exp -= player.expToNext;
+            player.lv++;
+            player.expToNext = Math.round(player.expToNext * 1.28 + 30);
+            player.statPoints += 3;
+            recalcPlayerStats(true);
+            player.hp = player.maxHp; // Full heal on level up
+            AudioEngine.levelUp();
+            spawnParticles(player.x, player.y, '#38bdf8', 28, 200);
+            spawnText(player.x, player.y - 35, `LEVEL UP! Lv.${player.lv}`, '#38bdf8', 22, -40);
+            showToast(`✨ เลเวลอัปเป็น Lv.${player.lv}! ได้รับ 3 แต้มสเตตัส`, 'text-sky-300');
+        }
+    }
+
+    function damagePlayer(rawDmg, knockX = 0, knockY = 0) {
+        if (player.invulnTimer > 0 || gameState !== 'playing') return;
+        const dmg = Math.max(1, Math.round(rawDmg - getPlayerDef()));
+        player.hp -= dmg;
+        player.invulnTimer = 0.55;
+        player.hitFlash = 0.16;
+        screenShake = 8;
+        AudioEngine.hurt();
+
+        spawnText(player.x, player.y - 24, `-${dmg}`, '#f43f5e', 18, -50);
+        spawnParticles(player.x, player.y, '#f43f5e', 10, 140);
+
+        if (knockX || knockY) {
+            player.x += knockX * 18;
+            player.y += knockY * 18;
+        }
+
+        if (player.hp <= 0) {
+            player.hp = 0;
+            gameState = 'gameover';
+            document.getElementById('goFloor').textContent = floor;
+            document.getElementById('goLv').textContent = player.lv;
+            document.getElementById('gameOverModal').classList.remove('hidden');
+            saveGame();
+        }
+        updateHud();
+    }
+
+    function performDash() {
+        if (player.dashCooldown > 0 || player.dashTimer > 0 || gameState !== 'playing') return;
+        let dx = 0, dy = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+        if (dx === 0 && dy === 0) {
+            const ang = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+            dx = Math.cos(ang);
+            dy = Math.sin(ang);
+        } else {
+            const len = Math.hypot(dx, dy);
+            dx /= len; dy /= len;
+        }
+
+        player.dashDirX = dx;
+        player.dashDirY = dy;
+        player.dashTimer = 0.18;
+        player.invulnTimer = Math.max(player.invulnTimer, 0.28);
+        player.dashCooldown = getDashCooldownMax();
+        AudioEngine.dash();
+        spawnParticles(player.x, player.y, '#a7f3d0', 10, 110);
+    }
+
+    function usePotion() {
+        if (player.potions <= 0 || player.hp >= player.maxHp || gameState !== 'playing') return;
+        player.potions--;
+        const heal = Math.round(player.maxHp * 0.55);
+        player.hp = Math.min(player.maxHp, player.hp + heal);
+        AudioEngine.potion();
+        spawnParticles(player.x, player.y, '#fb7185', 14, 120);
+        spawnText(player.x, player.y - 25, `+${heal} HP`, '#4ade80', 18, -45);
+        updateHud();
+    }
+
+    // Update Loop
+    function update(dt) {
+        if (gameState !== 'playing') return;
+
+        if (hitstopTimer > 0) {
+            hitstopTimer -= dt;
+            return;
+        }
+
+        if (screenShake > 0) {
+            screenShake = Math.max(0, screenShake - dt * 35);
+        }
+
+        // Player timers
+        if (player.attackCooldown > 0) player.attackCooldown -= dt;
+        if (player.dashCooldown > 0) player.dashCooldown -= dt;
+        if (player.invulnTimer > 0) player.invulnTimer -= dt;
+        if (player.hitFlash > 0) player.hitFlash -= dt;
+        if (player.slowTimer > 0) player.slowTimer -= dt;
+        if (player.comboResetTimer > 0) {
+            player.comboResetTimer -= dt;
+            if (player.comboResetTimer <= 0) player.comboStep = 0;
+        }
+        if (player.swingTimer > 0) {
+            player.swingTimer = Math.max(0, player.swingTimer - dt);
+            const t = 1 - (player.swingTimer / Math.max(0.01, player.swingDuration));
+            // Smooth ease-out curve for sword swing
+            const eased = 1 - Math.pow(1 - t, 3);
+            player.swingAngleOffset = player.swingStartAngle + (player.swingEndAngle - player.swingStartAngle) * eased;
+        } else {
+            player.swingAngleOffset += (0.45 - player.swingAngleOffset) * Math.min(1, dt * 12);
+        }
+
+        // Squash & Stretch recovery
+        player.scaleX += (1 - player.scaleX) * Math.min(1, dt * 14);
+        player.scaleY += (1 - player.scaleY) * Math.min(1, dt * 14);
+
+        // Apply attack lunge velocity
+        if (Math.hypot(player.lungeVx, player.lungeVy) > 5) {
+            player.x += player.lungeVx * dt;
+            player.y += player.lungeVy * dt;
+            player.lungeVx *= Math.pow(0.002, dt);
+            player.lungeVy *= Math.pow(0.002, dt);
+        }
+
+        // Player Movement
+        if (player.dashTimer > 0) {
+            player.dashTimer -= dt;
+            const dashSpd = 660;
+            player.x += player.dashDirX * dashSpd * dt;
+            player.y += player.dashDirY * dashSpd * dt;
+            if (Math.random() < 0.65) {
+                particles.push({
+                    x: player.x, y: player.y, vx: 0, vy: 0,
+                    size: 10, color: 'rgba(167, 243, 208, 0.45)',
+                    life: 0.16, maxLife: 0.16
+                });
+            }
+        } else {
+            let dx = 0, dy = 0;
+            if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+            if (dx !== 0 || dy !== 0) {
+                const len = Math.hypot(dx, dy);
+                dx /= len; dy /= len;
+                const spd = getPlayerSpeed();
+                player.x += dx * spd * dt;
+                player.y += dy * spd * dt;
+                player.walkCycle += dt * 10;
+            }
+        }
+
+        // Clamp player to arena walls
+        const wall = 56;
+        player.x = Math.max(wall, Math.min(WORLD_W - wall, player.x));
+        player.y = Math.max(wall, Math.min(WORLD_H - wall, player.y));
+
+        // Update mouse world coords
+        mouse.worldX = mouse.x + camera.x - canvas.width / 2;
+        mouse.worldY = mouse.y + camera.y - canvas.height / 2;
+        player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+
+        if (mouse.down) performAttack();
+
+        // Smooth camera follow
+        camera.x += (player.x - camera.x) * Math.min(1, dt * 8);
+        camera.y += (player.y - camera.y) * Math.min(1, dt * 8);
+
+        // Portal check
+        if (portal) {
+            portal.pulse += dt * 4;
+            if (Math.hypot(player.x - portal.x, player.y - portal.y) < portal.radius + player.radius) {
+                AudioEngine.portal();
+                startFloor(portal.targetFloor || (floor + 1));
+                return;
+            }
+        }
+
+        // Update Enemies
+        for (let i = 0; i < enemies.length; i++) {
+            const e = enemies[i];
+            if (e.hitFlash > 0) e.hitFlash -= dt;
+            e.scaleX += (1 - e.scaleX) * Math.min(1, dt * 12);
+            e.scaleY += (1 - e.scaleY) * Math.min(1, dt * 12);
+
+            // Friction on knockback
+            e.vx *= Math.pow(0.05, dt);
+            e.vy *= Math.pow(0.05, dt);
+
+            const dx = player.x - e.x;
+            const dy = player.y - e.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            if (e.attackState !== 'windup' && e.attackState !== 'windup_cleave') {
+                e.angle = Math.atan2(dy, dx);
+            }
+
+            if (e.isBoss) {
+                e.animTime += dt * 5;
+
+                // ===== FLOOR 1: KING SLIME =====
+                if (e.bossKey === 'king_slime') {
+                    if (e.jumping) {
+                        e.jumpTimer -= dt;
+                        if (e.jumpPhase === 'up') {
+                            e.scaleX = 0.72; e.scaleY = 1.38;
+                            if (e.jumpTimer <= 0) {
+                                e.jumpPhase = 'hover';
+                                e.jumpTimer = 0.65;
+                                e.jumpTargetX = player.x;
+                                e.jumpTargetY = player.y;
+                            }
+                        } else if (e.jumpPhase === 'hover') {
+                            // Track slightly toward player during shadow telegraph
+                            e.jumpTargetX += (player.x - e.jumpTargetX) * dt * 2.2;
+                            e.jumpTargetY += (player.y - e.jumpTargetY) * dt * 2.2;
+                            e.x = e.jumpTargetX;
+                            e.y = e.jumpTargetY;
+                            if (e.jumpTimer <= 0) {
+                                e.jumping = false;
+                                e.jumpPhase = 'none';
+                                e.scaleX = 1.48; e.scaleY = 0.6;
+                                screenShake = Math.max(screenShake, 12);
+                                AudioEngine.hurt();
+                                shockwaves.push({ x: e.x, y: e.y, radius: 18, maxRadius: 125, color: '#4ade80', life: 0.38, maxLife: 0.38 });
+                                spawnParticles(e.x, e.y, '#4ade80', 22, 180);
+                                if (Math.hypot(player.x - e.x, player.y - e.y) < 115 + player.radius) {
+                                    damagePlayer(Math.round(e.atk * 1.25), (player.x - e.x) / (dist || 1), (player.y - e.y) / (dist || 1));
+                                }
+                                e.patternTimer = 2.0;
+                            }
+                        }
+                    } else {
+                        // Gentle jiggle walk toward player
+                        e.scaleX = 1 + Math.sin(e.animTime) * 0.08;
+                        e.scaleY = 1 - Math.sin(e.animTime) * 0.08;
+                        e.x += (dx / dist) * e.speed * dt;
+                        e.y += (dy / dist) * e.speed * dt;
+                        e.patternTimer -= dt;
+                        if (e.patternTimer <= 0) {
+                            const slimelets = enemies.filter(x => x.isSummon).length;
+                            if (slimelets < 6 && Math.random() < 0.45) {
+                                // Skill 2: Summon 2 Slimelets
+                                spawnText(e.x, e.y - 54, 'แบ่งตัว!', '#4ade80', 18);
+                                spawnParticles(e.x, e.y, '#6ee7b7', 16, 130);
+                                for (let s = 0; s < 2; s++) {
+                                    const ang = Math.random() * Math.PI * 2;
+                                    spawnMonster('slime', e.x + Math.cos(ang) * 55, e.y + Math.sin(ang) * 55, true);
+                                }
+                                e.scaleX = 1.3; e.scaleY = 0.72;
+                                e.patternTimer = 2.4;
+                            } else {
+                                // Skill 1: Jump Slam
+                                e.jumping = true;
+                                e.jumpPhase = 'up';
+                                e.jumpTimer = 0.25;
+                                spawnText(e.x, e.y - 54, 'กระโดดทับ!', '#86efac', 19);
+                            }
+                        }
+                    }
+                }
+
+                // ===== FLOOR 2: SKELETON WARLORD =====
+                else if (e.bossKey === 'skeleton_warlord') {
+                    if (e.attackState === 'windup_cleave') {
+                        e.attackTimer -= dt;
+                        e.scaleX = 1.12; e.scaleY = 0.9;
+                        if (e.attackTimer <= 0) {
+                            e.attackState = 'idle';
+                            AudioEngine.swing();
+                            screenShake = Math.max(screenShake, 8);
+                            const cleaveRange = 115;
+                            const cleaveArc = Math.PI * 1.1;
+                            slashEffects.push({
+                                x: e.x, y: e.y, angle: e.attackAngle,
+                                radius: cleaveRange, arc: cleaveArc,
+                                life: 0.25, maxLife: 0.25, startOff: -1.5, endOff: 1.5,
+                                colors: ['#ffffff', '#94a3b8', 'rgba(148,163,184,0)'],
+                                isEnemy: true, isHeavy: true, type: 'arc'
+                            });
+                            if (dist < cleaveRange + player.radius) {
+                                let diff = Math.atan2(dy, dx) - e.attackAngle;
+                                while (diff > Math.PI) diff -= Math.PI * 2;
+                                while (diff < -Math.PI) diff += Math.PI * 2;
+                                if (Math.abs(diff) <= cleaveArc / 2 + 0.25) {
+                                    damagePlayer(Math.round(e.atk * 1.25), dx / dist, dy / dist);
+                                }
+                            }
+                            e.patternTimer = 1.6;
+                        }
+                    } else if (e.attackState === 'aim_bow') {
+                        e.attackTimer -= dt;
+                        e.aimLaserTimer = e.attackTimer;
+                        e.aimAngle = Math.atan2(dy, dx);
+                        if (e.attackTimer <= 0) {
+                            e.attackState = 'idle';
+                            e.aimLaserTimer = 0;
+                            AudioEngine.swing();
+                            // Fire 2 fast bone arrows
+                            [-0.08, 0.08].forEach(spread => {
+                                const ang = e.aimAngle + spread;
+                                projectiles.push({
+                                    x: e.x + Math.cos(ang) * 26,
+                                    y: e.y + Math.sin(ang) * 26,
+                                    vx: Math.cos(ang) * 390,
+                                    vy: Math.sin(ang) * 390,
+                                    radius: 7, dmg: e.atk,
+                                    color: '#f8fafc', kind: 'arrow', angle: ang, life: 2.5
+                                });
+                            });
+                            e.patternTimer = 1.9;
+                        }
+                    } else {
+                        // Move toward player if medium/far, step back slightly if shooting
+                        e.x += (dx / dist) * e.speed * dt;
+                        e.y += (dy / dist) * e.speed * dt;
+                        e.patternTimer -= dt;
+                        if (e.patternTimer <= 0) {
+                            if (dist < 145) {
+                                // Skill 1: Melee Greatsword Cleave
+                                e.attackState = 'windup_cleave';
+                                e.attackAngle = Math.atan2(dy, dx);
+                                e.attackTimer = 0.55;
+                                spawnText(e.x, e.y - 46, 'ดาบใหญ่กวาด!', '#e2e8f0', 18);
+                            } else {
+                                // Skill 2: Ranged Bone Arrow with Red Laser Telegraph
+                                e.attackState = 'aim_bow';
+                                e.aimAngle = Math.atan2(dy, dx);
+                                e.attackTimer = 0.72;
+                                spawnText(e.x, e.y - 46, 'เล็งธนูกระดูก!', '#fca5a5', 18);
+                            }
+                        }
+                    }
+                }
+
+                // ===== FLOOR 3: SHADOW VENOM SPIDER =====
+                else if (e.bossKey === 'venom_spider') {
+                    if (e.charging) {
+                        e.chargeTimer -= dt;
+                        e.x += e.chargeVx * dt;
+                        e.y += e.chargeVy * dt;
+                        e.poolTimer -= dt;
+                        if (e.poolTimer <= 0) {
+                            e.poolTimer = 0.14;
+                            poisonPools.push({ x: e.x, y: e.y, radius: 40, life: 5.5, maxLife: 5.5, tickCd: 0.4, dmg: Math.round(e.atk * 0.45) });
+                        }
+                        if (e.chargeTimer <= 0) {
+                            e.charging = false;
+                            e.patternTimer = 1.8;
+                        }
+                    } else {
+                        e.x += (dx / dist) * e.speed * dt;
+                        e.y += (dy / dist) * e.speed * dt;
+                        e.patternTimer -= dt;
+                        if (e.patternTimer <= 0) {
+                            if (Math.random() < 0.5) {
+                                // Skill 1: Web Fan Shot (3-way)
+                                const baseAng = Math.atan2(dy, dx);
+                                [-0.3, 0, 0.3].forEach(off => {
+                                    const ang = baseAng + off;
+                                    projectiles.push({
+                                        x: e.x, y: e.y,
+                                        vx: Math.cos(ang) * 260,
+                                        vy: Math.sin(ang) * 260,
+                                        radius: 10, dmg: Math.round(e.atk * 0.8),
+                                        color: '#f1f5f9', kind: 'web', life: 3.0
+                                    });
+                                });
+                                spawnText(e.x, e.y - 48, 'พ่นใยพิษ!', '#cbd5e1', 18);
+                                e.patternTimer = 2.0;
+                            } else {
+                                // Skill 2: Venom Lunge leaving Poison Pools
+                                e.charging = true;
+                                e.chargeTimer = 0.52;
+                                e.poolTimer = 0.05;
+                                e.chargeVx = (dx / dist) * 430;
+                                e.chargeVy = (dy / dist) * 430;
+                                spawnText(e.x, e.y - 48, 'พุ่งพิษ!', '#a3e635', 18);
+                            }
+                        }
+                    }
+                }
+
+                // ===== FLOOR 4: MAGMA GOLEM =====
+                else if (e.bossKey === 'magma_golem') {
+                    if (e.charging) {
+                        e.chargeTimer -= dt;
+                        e.x += e.chargeVx * dt;
+                        e.y += e.chargeVy * dt;
+                        if (Math.random() < 0.75) spawnParticles(e.x, e.y, '#fb923c', 2, 90);
+                        if (e.chargeTimer <= 0) {
+                            e.charging = false;
+                            screenShake = Math.max(screenShake, 10);
+                            shockwaves.push({ x: e.x, y: e.y, radius: 18, maxRadius: 120, color: '#fb923c', life: 0.35, maxLife: 0.35 });
+                            e.patternTimer = 2.1;
+                        }
+                    } else if (e.attackState === 'windup_charge') {
+                        e.attackTimer -= dt;
+                        if (e.attackTimer <= 0) {
+                            e.attackState = 'idle';
+                            e.charging = true;
+                            e.chargeTimer = 0.62;
+                            e.chargeVx = (dx / dist) * 460;
+                            e.chargeVy = (dy / dist) * 460;
+                            spawnText(e.x, e.y - 56, 'พุ่งหินลาวา!', '#f97316', 19);
+                        }
+                    } else {
+                        e.x += (dx / dist) * e.speed * dt;
+                        e.y += (dy / dist) * e.speed * dt;
+                        e.patternTimer -= dt;
+                        if (e.patternTimer <= 0) {
+                            if (Math.random() < 0.55) {
+                                // Skill 1: Magma Eruption (shockwave + 3 eruption circles)
+                                screenShake = Math.max(screenShake, 9);
+                                shockwaves.push({ x: e.x, y: e.y, radius: 18, maxRadius: 135, color: '#f97316', life: 0.4, maxLife: 0.4 });
+                                if (dist < 120 + player.radius) damagePlayer(Math.round(e.atk * 0.9), dx / dist, dy / dist);
+                                for (let k = 0; k < 3; k++) {
+                                    const tx = k === 0 ? player.x : Math.max(100, Math.min(WORLD_W - 100, player.x + (Math.random() - 0.5) * 240));
+                                    const ty = k === 0 ? player.y : Math.max(100, Math.min(WORLD_H - 100, player.y + (Math.random() - 0.5) * 240));
+                                    aoeTelegraphs.push({ x: tx, y: ty, radius: 80, timer: 0.95 + k * 0.12, maxTimer: 0.95 + k * 0.12, dmg: Math.round(e.atk * 1.3), kind: 'magma' });
+                                }
+                                spawnText(e.x, e.y - 56, 'ลาวาปะทุ!', '#fb923c', 19);
+                                e.patternTimer = 2.6;
+                            } else {
+                                // Skill 2: Boulder Charge with wind-up
+                                e.attackState = 'windup_charge';
+                                e.attackTimer = 0.58;
+                                spawnText(e.x, e.y - 56, 'เตรียมกลิ้ง!', '#fdba74', 18);
+                            }
+                        }
+                    }
+                }
+
+                // ===== FLOOR 5: DARK LORD KNIGHT =====
+                else if (e.bossKey === 'dark_lord') {
+                    if (e.attackState === 'windup_dark_wave') {
+                        e.attackTimer -= dt;
+                        if (e.attackTimer <= 0) {
+                            e.attackState = 'idle';
+                            AudioEngine.swing();
+                            screenShake = Math.max(screenShake, 11);
+                            const ang = e.attackAngle;
+                            // Huge purple-crimson slash arc
+                            slashEffects.push({
+                                x: e.x, y: e.y, angle: ang,
+                                radius: 138, arc: Math.PI * 1.25,
+                                life: 0.3, maxLife: 0.3, startOff: -1.7, endOff: 1.7,
+                                colors: ['#fda4af', '#c026d3', 'rgba(192,38,211,0)'],
+                                isEnemy: true, isHeavy: true, type: 'arc'
+                            });
+                            // Piercing dark energy wave projectile
+                            projectiles.push({
+                                x: e.x + Math.cos(ang) * 35,
+                                y: e.y + Math.sin(ang) * 35,
+                                vx: Math.cos(ang) * 340,
+                                vy: Math.sin(ang) * 340,
+                                radius: 20, dmg: Math.round(e.atk * 1.15),
+                                color: '#c026d3', kind: 'dark_wave', angle: ang, life: 2.8
+                            });
+                            e.patternTimer = 1.9;
+                        }
+                    } else {
+                        e.x += (dx / dist) * e.speed * dt;
+                        e.y += (dy / dist) * e.speed * dt;
+                        e.patternTimer -= dt;
+                        if (e.patternTimer <= 0) {
+                            if (Math.random() < 0.55) {
+                                // Skill 1: Dark Wave Cleave
+                                e.attackState = 'windup_dark_wave';
+                                e.attackAngle = Math.atan2(dy, dx);
+                                e.attackTimer = 0.52;
+                                spawnText(e.x, e.y - 52, 'คลื่นดาบทมิฬ!', '#e879f9', 20);
+                            } else {
+                                // Skill 2: Shadow Blade Rain (5 rune circles)
+                                for (let r = 0; r < 5; r++) {
+                                    const tx = r === 0 ? player.x : Math.max(90, Math.min(WORLD_W - 90, player.x + (Math.random() - 0.5) * 300));
+                                    const ty = r === 0 ? player.y : Math.max(90, Math.min(WORLD_H - 90, player.y + (Math.random() - 0.5) * 300));
+                                    aoeTelegraphs.push({ x: tx, y: ty, radius: 68, timer: 0.9 + r * 0.14, maxTimer: 0.9 + r * 0.14, dmg: Math.round(e.atk * 1.25), kind: 'shadow_rune' });
+                                }
+                                spawnText(e.x, e.y - 52, 'ฝนดาบเงา!', '#f43f5e', 20);
+                                e.patternTimer = 2.6;
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Normal Monster AI with Wind-up & Slash/Claw Attack
+                if (e.attackCd > 0) e.attackCd -= dt;
+                const attackRange = e.radius + player.radius + (e.type === 'dark_knight' ? 38 : 26);
+
+                if (e.attackState === 'idle') {
+                    e.x += (dx / dist) * e.speed * dt;
+                    e.y += (dy / dist) * e.speed * dt;
+                    if (dist < attackRange && e.attackCd <= 0) {
+                        e.attackState = 'windup';
+                        e.attackAngle = Math.atan2(dy, dx);
+                        e.attackTimer = e.windupDuration;
+                        e.strikeHitDone = false;
+                    }
+                } else if (e.attackState === 'windup') {
+                    // Telegraphing: slightly pull back & squash
+                    e.attackTimer -= dt;
+                    e.scaleX = 0.85; e.scaleY = 1.18;
+                    if (e.attackTimer <= 0) {
+                        e.attackState = 'strike';
+                        e.attackTimer = 0.16;
+                        e.scaleX = 1.28; e.scaleY = 0.78;
+                        // Small lunge forward on strike
+                        e.vx += Math.cos(e.attackAngle) * 190;
+                        e.vy += Math.sin(e.attackAngle) * 190;
+
+                        const sRadius = e.type === 'dark_knight' ? 68 : (e.type === 'slime' ? 42 : 52);
+                        const sType = e.type === 'goblin' ? 'claw' : (e.type === 'slime' ? 'ring' : 'arc');
+                        slashEffects.push({
+                            x: e.x, y: e.y,
+                            angle: e.attackAngle,
+                            radius: sRadius,
+                            arc: e.type === 'dark_knight' ? Math.PI * 0.95 : Math.PI * 0.7,
+                            life: 0.2, maxLife: 0.2,
+                            startOff: -1.1, endOff: 1.1,
+                            colors: ['#fecaca', '#ef4444', 'rgba(239, 68, 68, 0)'],
+                            isEnemy: true, isHeavy: e.type === 'dark_knight', type: sType
+                        });
+
+                        if (dist < sRadius + player.radius * 0.85 && !e.strikeHitDone) {
+                            e.strikeHitDone = true;
+                            damagePlayer(e.atk, Math.cos(e.attackAngle), Math.sin(e.attackAngle));
+                        }
+                    }
+                } else if (e.attackState === 'strike') {
+                    e.attackTimer -= dt;
+                    if (e.attackTimer <= 0) {
+                        e.attackState = 'idle';
+                        e.attackCd = 1.1 + Math.random() * 0.6;
+                    }
+                }
+            }
+
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            e.x = Math.max(wall + e.radius, Math.min(WORLD_W - wall - e.radius, e.x));
+            e.y = Math.max(wall + e.radius, Math.min(WORLD_H - wall - e.radius, e.y));
+
+            // Contact damage to player (skip when King Slime is mid-air jumping)
+            if (!(e.isBoss && e.jumping) && dist < e.radius + player.radius - 2) {
+                damagePlayer(e.atk, dx / dist, dy / dist);
+            }
+        }
+
+        // Update Poison Pools (from Venom Spider)
+        for (let i = poisonPools.length - 1; i >= 0; i--) {
+            const pp = poisonPools[i];
+            pp.life -= dt;
+            pp.tickCd -= dt;
+            if (Math.hypot(player.x - pp.x, player.y - pp.y) < pp.radius + player.radius * 0.4) {
+                if (pp.tickCd <= 0) {
+                    pp.tickCd = 0.55;
+                    damagePlayer(pp.dmg);
+                }
+            }
+            if (pp.life <= 0) poisonPools.splice(i, 1);
+        }
+
+        // Update Projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            const p = projectiles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.life -= dt;
+            if (p.life <= 0 || p.x < wall || p.x > WORLD_W - wall || p.y < wall || p.y > WORLD_H - wall) {
+                projectiles.splice(i, 1);
+                continue;
+            }
+            if (Math.hypot(p.x - player.x, p.y - player.y) < p.radius + player.radius) {
+                if (p.kind === 'web') {
+                    player.slowTimer = 2.2;
+                    spawnText(player.x, player.y - 34, 'ติดใย! (ช้าลง)', '#e2e8f0', 14);
+                }
+                damagePlayer(p.dmg);
+                projectiles.splice(i, 1);
+            }
+        }
+
+        // Update AoE Telegraphs
+        for (let i = aoeTelegraphs.length - 1; i >= 0; i--) {
+            const a = aoeTelegraphs[i];
+            a.timer -= dt;
+            if (a.timer <= 0) {
+                spawnParticles(a.x, a.y, '#fb923c', 22, 190);
+                shockwaves.push({ x: a.x, y: a.y, radius: 12, maxRadius: a.radius * 1.18, color: '#fb923c', life: 0.35, maxLife: 0.35 });
+                screenShake = Math.max(screenShake, 8);
+                if (Math.hypot(player.x - a.x, player.y - a.y) < a.radius + player.radius * 0.6) {
+                    damagePlayer(a.dmg);
+                }
+                aoeTelegraphs.splice(i, 1);
+            }
+        }
+
+        // Update Shockwaves
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const sw = shockwaves[i];
+            sw.life -= dt;
+            const t = 1 - Math.max(0, sw.life / sw.maxLife);
+            sw.radius = 12 + (sw.maxRadius - 12) * (1 - Math.pow(1 - t, 3));
+            if (sw.life <= 0) shockwaves.splice(i, 1);
+        }
+
+        // Update Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const pt = particles[i];
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.life -= dt;
+            if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update Slash Effects
+        for (let i = slashEffects.length - 1; i >= 0; i--) {
+            slashEffects[i].life -= dt;
+            if (slashEffects[i].life <= 0) slashEffects.splice(i, 1);
+        }
+
+        // Update Floating Texts
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            const t = floatingTexts[i];
+            t.y += t.vy * dt;
+            t.life -= dt;
+            if (t.life <= 0) floatingTexts.splice(i, 1);
+        }
+
+        updateHudDash();
+    }
+
+    // Render Loop
+    function render() {
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (!player) return;
+
+        ctx.save();
+        const shakeX = (Math.random() - 0.5) * screenShake;
+        const shakeY = (Math.random() - 0.5) * screenShake;
+        ctx.translate(
+            Math.round(canvas.width / 2 - camera.x + shakeX),
+            Math.round(canvas.height / 2 - camera.y + shakeY)
+        );
+
+        // Draw Dungeon Floor Tiles
+        const tileSize = 64;
+        for (let x = 0; x < WORLD_W; x += tileSize) {
+            for (let y = 0; y < WORLD_H; y += tileSize) {
+                const isAlt = ((x / tileSize) + (y / tileSize)) % 2 === 0;
+                if (wavePhase === 'lobby') {
+                    ctx.fillStyle = isAlt ? '#17201c' : '#1d2823';
+                } else {
+                    ctx.fillStyle = isAlt ? '#18181b' : '#1e1b24';
+                }
+                ctx.fillRect(x, y, tileSize, tileSize);
+            }
+        }
+        // Draw Campfire in Lobby
+        if (wavePhase === 'lobby') {
+            const cx = WORLD_W / 2;
+            const cy = WORLD_H / 2 + 20;
+            const glow = 130 + Math.sin(performance.now() * 0.006) * 14;
+            const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, glow);
+            grad.addColorStop(0, 'rgba(251, 146, 60, 0.35)');
+            grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, glow, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(cx - 14, cy - 3, 28, 6);
+            ctx.fillRect(cx - 3, cy - 14, 6, 28);
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 10 + Math.sin(performance.now() * 0.015) * 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Draw Warp Portal (Entrance & Next Floor Guide)
+        if (portal) {
+            ctx.save();
+            ctx.translate(portal.x, portal.y);
+            const r = portal.radius + Math.sin(portal.pulse) * 5;
+            const isEntrance = wavePhase === 'lobby';
+            const glowColor = isEntrance ? 'rgba(56, 189, 248, 0.45)' : 'rgba(52, 211, 153, 0.45)';
+            const ringColor = isEntrance ? '#38bdf8' : '#34d399';
+
+            // Outer Glow
+            const pg = ctx.createRadialGradient(0, 0, 6, 0, 0, r * 2.1);
+            pg.addColorStop(0, glowColor);
+            pg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = pg;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Swirling outer ring
+            ctx.strokeStyle = ringColor;
+            ctx.lineWidth = 4;
+            ctx.setLineDash([12, 8]);
+            ctx.save();
+            ctx.rotate(portal.pulse * 0.6);
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // Inner vortex core
+            ctx.fillStyle = isEntrance ? 'rgba(14, 165, 233, 0.35)' : 'rgba(16, 185, 129, 0.35)';
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Floating label
+            ctx.font = 'bold 16px Kanit';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#000';
+            ctx.fillText(portal.label || 'ประตูวาร์ป', 1, -r - 17);
+            ctx.fillStyle = isEntrance ? '#7dd3fc' : '#6ee7b7';
+            ctx.fillText(portal.label || 'ประตูวาร์ป', 0, -r - 18);
+            ctx.restore();
+
+            // Directional guide arrow if player is far from portal
+            const pDist = Math.hypot(portal.x - player.x, portal.y - player.y);
+            if (pDist > 120) {
+                const pAng = Math.atan2(portal.y - player.y, portal.x - player.x);
+                const ax = player.x + Math.cos(pAng) * 56;
+                const ay = player.y + Math.sin(pAng) * 56;
+                ctx.save();
+                ctx.translate(ax, ay);
+                ctx.rotate(pAng);
+                ctx.fillStyle = isEntrance ? '#38bdf8' : '#34d399';
+                ctx.beginPath();
+                ctx.moveTo(10, 0);
+                ctx.lineTo(-6, -7);
+                ctx.lineTo(-6, 7);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Draw Enemies & Bosses
+        enemies.forEach(e => {
+            ctx.save();
+            // King Slime mid-air jump telegraph shadow
+            if (e.isBoss && e.bossKey === 'king_slime' && e.jumping) {
+                ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+                ctx.beginPath();
+                ctx.ellipse(e.jumpTargetX, e.jumpTargetY, e.radius * 1.15, e.radius * 0.7, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fb7185';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            const yOffset = (e.isBoss && e.jumping && e.jumpPhase === 'hover') ? -110 : 0;
+            ctx.translate(e.x, e.y + yOffset);
+            ctx.scale(e.scaleX || 1, e.scaleY || 1);
+
+            // Ground shadow
+            if (!(e.isBoss && e.jumping)) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(0, e.radius * 0.85, e.radius * 0.85, e.radius * 0.32, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Skeleton Warlord laser telegraph
+            if (e.isBoss && e.bossKey === 'skeleton_warlord' && e.aimLaserTimer > 0) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([8, 6]);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.cos(e.aimAngle) * 520, Math.sin(e.aimAngle) * 520);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Body drawing
+            const isFlashing = e.hitFlash > 0 || (e.attackState && e.attackState.startsWith('windup') && Math.sin(performance.now() * 0.04) > 0);
+            const bodyColor = isFlashing ? '#ffffff' : e.color;
+
+            if (e.isBoss && e.bossKey === 'venom_spider') {
+                // 8 spider legs
+                ctx.strokeStyle = '#3b0764';
+                ctx.lineWidth = 5;
+                for (let l = -2; l <= 2; l++) {
+                    if (l === 0) continue;
+                    const wave = Math.sin(e.animTime * 2 + l) * 6;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(e.radius * 1.45, l * 11 + wave);
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-e.radius * 1.45, l * 11 - wave);
+                    ctx.stroke();
+                }
+            } else if (e.isBoss && e.bossKey === 'dark_lord') {
+                // Flowing cape
+                ctx.fillStyle = '#581c87';
+                ctx.beginPath();
+                ctx.moveTo(-e.radius * 0.8, -4);
+                ctx.lineTo(e.radius * 0.8, -4);
+                ctx.lineTo(e.radius * 1.15, e.radius * 1.3);
+                ctx.lineTo(-e.radius * 1.15, e.radius * 1.3);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = e.isBoss ? '#fbbf24' : 'rgba(0,0,0,0.6)';
+            ctx.lineWidth = e.isBoss ? 3.5 : 2;
+            ctx.stroke();
+
+            // Magma cracks
+            if (e.isBoss && e.bossKey === 'magma_golem' && !isFlashing) {
+                ctx.strokeStyle = '#fb923c';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.moveTo(-18, -12); ctx.lineTo(0, 4); ctx.lineTo(20, -10);
+                ctx.moveTo(0, 4); ctx.lineTo(-8, 22);
+                ctx.stroke();
+            }
+
+            // King Slime Crown
+            if (e.isBoss && e.bossKey === 'king_slime') {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.moveTo(-16, -e.radius + 4);
+                ctx.lineTo(-10, -e.radius - 16);
+                ctx.lineTo(0, -e.radius - 6);
+                ctx.lineTo(10, -e.radius - 16);
+                ctx.lineTo(16, -e.radius + 4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Eyes
+            ctx.fillStyle = (e.isBoss && (e.bossKey === 'dark_lord' || e.bossKey === 'skeleton_warlord')) ? '#f43f5e' : (e.type === 'slime' ? '#064e3b' : '#ef4444');
+            ctx.beginPath();
+            ctx.arc(-e.radius * 0.3, -e.radius * 0.15, Math.max(2.5, e.radius * 0.13), 0, Math.PI * 2);
+            ctx.arc(e.radius * 0.3, -e.radius * 0.15, Math.max(2.5, e.radius * 0.13), 0, Math.PI * 2);
+            ctx.fill();
+
+            // Small HP bar above non-boss monsters
+            if (!e.isBoss && e.hp < e.maxHp) {
+                const bw = e.radius * 2.1;
+                const pct = Math.max(0, e.hp / e.maxHp);
+                ctx.fillStyle = 'rgba(0,0,0,0.75)';
+                ctx.fillRect(-bw / 2, -e.radius - 11, bw, 5);
+                ctx.fillStyle = '#f43f5e';
+                ctx.fillRect(-bw / 2, -e.radius - 11, bw * pct, 5);
+            }
+
+            ctx.restore();
+        });
+
+        // Draw Player
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.scale(player.scaleX || 1, player.scaleY || 1);
+
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(0, player.radius * 0.9, player.radius * 0.9, player.radius * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body
+        ctx.fillStyle = player.hitFlash > 0 ? '#ffffff' : (player.slowTimer > 0 ? '#94a3b8' : '#38bdf8');
+        ctx.beginPath();
+        ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = player.invulnTimer > 0 ? '#fde047' : '#0284c7';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Sword
+        ctx.save();
+        ctx.rotate(player.angle + player.swingAngleOffset);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(player.radius - 2, -3, 28, 6);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(player.radius - 4, -7, 4, 14);
+        ctx.restore();
+
+        ctx.restore();
+
+        // Draw Slash Arc Effects
+        slashEffects.forEach(s => {
+            const pct = Math.max(0, s.life / s.maxLife);
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.rotate(s.angle);
+            ctx.globalAlpha = pct;
+            if (s.type === 'arc') {
+                ctx.strokeStyle = s.colors[1] || '#38bdf8';
+                ctx.lineWidth = (s.isHeavy ? 18 : 11) * pct;
+                ctx.beginPath();
+                ctx.arc(0, 0, s.radius, -s.arc / 2, s.arc / 2);
+                ctx.stroke();
+            } else if (s.type === 'claw') {
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 4 * pct;
+                for (let c = -1; c <= 1; c++) {
+                    ctx.beginPath();
+                    ctx.moveTo(10, c * 10 - 6);
+                    ctx.lineTo(s.radius, c * 10 + 6);
+                    ctx.stroke();
+                }
+            } else if (s.type === 'ring') {
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 5 * pct;
+                ctx.beginPath();
+                ctx.arc(0, 0, s.radius * (1.1 - pct * 0.4), 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.restore();
+        });
+
+        // Draw Projectiles
+        projectiles.forEach(p => {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            if (p.kind === 'arrow') {
+                ctx.rotate(p.angle || 0);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-14, -2, 24, 4);
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.moveTo(10, -5); ctx.lineTo(18, 0); ctx.lineTo(10, 5);
+                ctx.fill();
+            } else if (p.kind === 'dark_wave') {
+                ctx.rotate(p.angle || 0);
+                ctx.strokeStyle = '#e879f9';
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.arc(-8, 0, p.radius + 6, -Math.PI * 0.4, Math.PI * 0.4);
+                ctx.stroke();
+            } else if (p.kind === 'web') {
+                ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+            ctx.restore();
+        });
+
+        // Draw Particles
+        particles.forEach(pt => {
+            ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Draw Floating Texts
+        floatingTexts.forEach(t => {
+            ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+            ctx.font = `bold ${t.size}px Kanit`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#000';
+            ctx.fillText(t.text, t.x + 1, t.y + 1);
+            ctx.fillStyle = t.color;
+            ctx.fillText(t.text, t.x, t.y);
+        });
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+    }
+
+    // HUD Update
+    function updateHud() {
+        if (!player) return;
+        document.getElementById('hudLv').textContent = `Lv.${player.lv}`;
+        document.getElementById('hudGold').textContent = player.gold;
+        document.getElementById('hudHpText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+        document.getElementById('hudHpBar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+        document.getElementById('hudExpText').textContent = `${player.exp} / ${player.expToNext}`;
+        document.getElementById('hudExpBar').style.width = `${Math.min(100, (player.exp / player.expToNext) * 100)}%`;
+        document.getElementById('hudPotions').textContent = player.potions;
+        if (wavePhase === 'lobby') {
+            document.getElementById('hudZoneLabel').textContent = 'พื้นที่ปลอดภัย';
+            document.getElementById('hudFloor').textContent = 'หน้าทางเข้าดันเจี้ยน';
+        } else {
+            document.getElementById('hudZoneLabel').textContent = 'ดันเจี้ยน';
+            document.getElementById('hudFloor').textContent = `ชั้นที่ ${floor}`;
+        }
+
+        const boss = enemies.find(e => e.isBoss);
+        const bossHud = document.getElementById('bossHud');
+        if (boss) {
+            bossHud.classList.remove('hidden');
+            document.getElementById('bossFloorBadge').textContent = `ชั้น ${floor}`;
+            document.getElementById('bossName').textContent = `💀 ${boss.name}`;
+            document.getElementById('bossHpText').textContent = `${Math.max(0, Math.ceil(boss.hp))} / ${boss.maxHp}`;
+            document.getElementById('bossHpBar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+            document.getElementById('hudEnemiesLeft').textContent = 'กำลังต่อสู้กับบอส!';
+        } else {
+            bossHud.classList.add('hidden');
+            if (wavePhase === 'lobby') {
+                document.getElementById('hudEnemiesLeft').textContent = 'เดินเข้าประตูวาร์ปเพื่อเริ่มสู้';
+            } else if (wavePhase === 'cleared') {
+                document.getElementById('hudEnemiesLeft').textContent = 'เคลียร์แล้ว! เข้าประตูวาร์ป';
+            } else {
+                document.getElementById('hudEnemiesLeft').textContent = `ศัตรูเหลือ: ${enemies.length}`;
+            }
+        }
+
+        // Stats Modal update
+        document.getElementById('modalStatPoints').textContent = player.statPoints;
+        document.getElementById('valStr').textContent = player.str;
+        document.getElementById('valAgi').textContent = player.agi;
+        document.getElementById('valVit').textContent = player.vit;
+        document.getElementById('statAtk').textContent = getPlayerAtk();
+        document.getElementById('statDef').textContent = getPlayerDef();
+        document.getElementById('statMaxHp').textContent = player.maxHp;
+        document.getElementById('statSpd').textContent = Math.round(getPlayerSpeed());
+
+        document.querySelectorAll('.btn-upgrade-stat').forEach(btn => {
+            btn.disabled = player.statPoints <= 0;
+        });
+
+        // Shop Modal update
+        const wepCost = 50 + player.weaponLv * 35;
+        const armCost = 50 + player.armorLv * 35;
+        document.getElementById('shopGold').textContent = player.gold;
+        document.getElementById('shopWepLv').textContent = `(Lv.${player.weaponLv})`;
+        document.getElementById('shopArmLv').textContent = `(Lv.${player.armorLv})`;
+        document.getElementById('buyWeapon').textContent = `อัปเกรด (${wepCost}🪙)`;
+        document.getElementById('buyArmor').textContent = `อัปเกรด (${armCost}🪙)`;
+        document.getElementById('buyPotion').disabled = player.gold < 25;
+        document.getElementById('buyWeapon').disabled = player.gold < wepCost;
+        document.getElementById('buyArmor').disabled = player.gold < armCost;
+    }
+
+    function updateHudDash() {
+        const maxCd = getDashCooldownMax();
+        const readyPct = Math.max(0, Math.min(100, (1 - player.dashCooldown / maxCd) * 100));
+        document.getElementById('hudDashBar').style.width = `${readyPct}%`;
+    }
+
+    // Main Animation Loop
+    function gameLoop(timestamp) {
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000 || 0.016);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Resize Handler
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Event Listeners
+    window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (gameState === 'playing') {
+            if (e.code === 'Space') { e.preventDefault(); performDash(); }
+            if (e.code === 'KeyJ' || e.code === 'Enter') performAttack();
+            if (e.code === 'KeyH' || e.code === 'KeyQ') usePotion();
+            if (e.code === 'KeyC') toggleModal('statsModal');
+            if (e.code === 'KeyB' || e.code === 'KeyV') toggleModal('shopModal');
+        }
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    canvas.addEventListener('mousemove', e => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+    });
+    canvas.addEventListener('mousedown', e => {
+        if (e.button === 0) {
+            AudioEngine.init();
+            mouse.down = true;
+            performAttack();
+        }
+    });
+    window.addEventListener('mouseup', e => {
+        if (e.button === 0) mouse.down = false;
+    });
+
+    function toggleModal(id) {
+        const el = document.getElementById(id);
+        const isHidden = el.classList.contains('hidden');
+        document.getElementById('statsModal').classList.add('hidden');
+        document.getElementById('shopModal').classList.add('hidden');
+        if (isHidden) {
+            el.classList.remove('hidden');
+            updateHud();
+        }
+    }
+
+    // UI Buttons
+    document.getElementById('btnStartGame').addEventListener('click', () => {
+        AudioEngine.init();
+        player = createDefaultPlayer();
+        floor = 1;
+        document.getElementById('mainMenu').classList.add('hidden');
+        document.getElementById('hudLayer').classList.remove('hidden');
+        gameState = 'playing';
+        startLobby();
+    });
+
+    document.getElementById('btnContinueGame').addEventListener('click', () => {
+        AudioEngine.init();
+        if (loadGame()) {
+            document.getElementById('mainMenu').classList.add('hidden');
+            document.getElementById('hudLayer').classList.remove('hidden');
+            gameState = 'playing';
+            startLobby();
+            showToast('โหลดเซฟสำเร็จ!', 'text-emerald-400');
+        }
+    });
+
+    document.getElementById('btnToggleStats').addEventListener('click', () => toggleModal('statsModal'));
+    document.getElementById('closeStats').addEventListener('click', () => document.getElementById('statsModal').classList.add('hidden'));
+    document.getElementById('btnToggleShop').addEventListener('click', () => toggleModal('shopModal'));
+    document.getElementById('closeShop').addEventListener('click', () => document.getElementById('shopModal').classList.add('hidden'));
+    document.getElementById('btnUsePotion').addEventListener('click', usePotion);
+
+    document.getElementById('btnToggleAudio').addEventListener('click', (e) => {
+        AudioEngine.enabled = !AudioEngine.enabled;
+        e.target.textContent = AudioEngine.enabled ? '🔊' : '🔇';
+    });
+
+    document.querySelectorAll('.btn-upgrade-stat').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (player.statPoints <= 0) return;
+            const st = btn.dataset.stat;
+            player[st]++;
+            player.statPoints--;
+            recalcPlayerStats(st === 'vit');
+            AudioEngine.coin();
+            updateHud();
+            saveGame();
+        });
+    });
+
+    document.getElementById('buyPotion').addEventListener('click', () => {
+        if (player.gold >= 25) {
+            player.gold -= 25;
+            player.potions++;
+            AudioEngine.potion();
+            updateHud();
+            saveGame();
+        }
+    });
+    document.getElementById('buyWeapon').addEventListener('click', () => {
+        const cost = 50 + player.weaponLv * 35;
+        if (player.gold >= cost) {
+            player.gold -= cost;
+            player.weaponLv++;
+            AudioEngine.levelUp();
+            showToast(`ตีบวกอาวุธเป็น Lv.${player.weaponLv}!`, 'text-amber-300');
+            updateHud();
+            saveGame();
+        }
+    });
+    document.getElementById('buyArmor').addEventListener('click', () => {
+        const cost = 50 + player.armorLv * 35;
+        if (player.gold >= cost) {
+            player.gold -= cost;
+            player.armorLv++;
+            recalcPlayerStats(true);
+            AudioEngine.levelUp();
+            showToast(`ตีบวกเกราะเป็น Lv.${player.armorLv}!`, 'text-sky-300');
+            updateHud();
+            saveGame();
+        }
+    });
+
+    document.getElementById('btnSaveNow').addEventListener('click', () => {
+        if (saveGame()) showToast('บันทึกเกมเรียบร้อย!', 'text-emerald-400');
+    });
+
+    document.getElementById('btnRespawn').addEventListener('click', () => {
+        player.hp = player.maxHp;
+        document.getElementById('gameOverModal').classList.add('hidden');
+        gameState = 'playing';
+        startFloor(floor);
+    });
+
+    document.getElementById('btnResetGame').addEventListener('click', () => {
+        localStorage.removeItem(SAVE_KEY);
+        location.reload();
+    });
+
+    document.getElementById('btnNewGamePlus').addEventListener('click', () => {
+        ngPlus++;
+        player.hp = player.maxHp;
+        document.getElementById('victoryModal').classList.add('hidden');
+        gameState = 'playing';
+        startFloor(1);
+        showToast(`🔥 เริ่มรอบ New Game+${ngPlus} แล้ว!`, 'text-amber-300');
+    });
+
+    document.getElementById('btnVictoryReset').addEventListener('click', () => {
+        localStorage.removeItem(SAVE_KEY);
+        location.reload();
+    });
+
+    // Boot
+    checkSaveAvailable();
+    window.onload = () => {
+        requestAnimationFrame(gameLoop);
+    };
+})();
+</script>
+</body>
+</html>
